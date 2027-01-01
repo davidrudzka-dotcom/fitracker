@@ -19,9 +19,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [xcode-27, macos-26, macos-26-intel, macos-15-intel]
+        # macos-15-intel was dropped: its Xcode is too old for SDK 58.
+        runner: [xcode-27, macos-26, macos-26-intel]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    # Intel Macs need well over an hour for a Release build.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
