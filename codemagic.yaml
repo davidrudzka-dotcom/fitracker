@@ -1,0 +1,62 @@
+# Builds an unsigned FitTracker.ipa on a Codemagic Mac mini (M2).
+# Sign and install it from Windows with Sideloadly (free Apple ID, re-sign every 7 days).
+#
+# Start it on codemagic.io: app "fitracker" -> Start new build -> workflow "iOS-App bauen (unsigniert)".
+# Download FitTracker.ipa from the build's Artifacts.
+
+workflows:
+  ios-unsigned:
+    name: iOS-App bauen (unsigniert)
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      xcode: latest
+      cocoapods: default
+      node: lts
+    scripts:
+      - name: Versionen anzeigen
+        script: |
+          xcodebuild -version
+          node --version
+          pod --version
+
+      - name: Abhängigkeiten installieren
+        script: |
+          npm ci
+
+      - name: iOS-Projekt erzeugen
+        script: |
+          npx expo prebuild --platform ios --no-install
+
+      - name: CocoaPods installieren
+        script: |
+          cd ios && pod install
+
+      - name: App bauen (Release, ohne Signatur)
+        script: |
+          set -o pipefail
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild \
+            -workspace "$WS" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            | tail -n 200
+
+      - name: IPA verpacken
+        script: |
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)
+          test -d "$APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry FitTracker.ipa Payload
+          ls -lh FitTracker.ipa
+
+    artifacts:
+      - FitTracker.ipa
