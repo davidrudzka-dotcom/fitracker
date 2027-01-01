@@ -1,0 +1,14 @@
+# Tiny diagnostic: does this account get any GitHub-hosted runner at all?
+name: Runner-Test
+
+on:
+  push:
+    paths:
+      - .github/workflows/runner-check.yml
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Linux-Runner funktioniert"
