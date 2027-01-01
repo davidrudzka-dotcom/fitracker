@@ -12,7 +12,8 @@ on:
 
 jobs:
   build:
-    runs-on: macos-26
+    # Expo SDK 58 needs Xcode 27; the plain macos-26 image only has Xcode 26.x.
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
