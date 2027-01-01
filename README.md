@@ -45,7 +45,25 @@ src/lib/             Formatierung, Open-Food-Facts-Anbindung
 src/components/      Gemeinsame UI-Bausteine und Diagramme
 ```
 
-## Später als echte App installieren
+## Als eigene App installieren (kostenlos, Sideloadly)
+
+1. Auf GitHub unter **Actions → „iOS-App bauen (unsigniert)“ → Run workflow** den Build starten.
+2. Nach dem Lauf unter **Artifacts** die `.ipa` herunterladen und entpacken.
+3. Mit **Sideloadly** (braucht iTunes und iCloud von apple.com) per Kabel aufs iPhone installieren.
+4. Alle 7 Tage in Sideloadly neu signieren: einfach über die bestehende App installieren. Die Daten bleiben erhalten, solange App, Apple-ID und Bundle-ID gleich bleiben.
+
+## Drahtlose Updates (EAS Update)
+
+Änderungen am JavaScript-Code (Screens, Funktionen, Berechnungen) kommen ohne neuen Build aufs iPhone:
+
+```powershell
+npx eas-cli@latest update --channel production --message "Was sich geändert hat"
+```
+
+Die App lädt das Update beim nächsten Start im Hintergrund und zeigt es ab dem darauffolgenden Start.
+Neue native Pakete (z. B. HealthKit, Benachrichtigungen) brauchen weiterhin einen neuen Build.
+
+## Später mit bezahltem Apple-Konto
 
 Für eine eigenständige App (ohne Expo Go) oder den App Store wird ein Apple-Developer-Konto (99 $/Jahr) gebraucht. Der Build läuft dann in der Cloud, ohne Mac:
 
