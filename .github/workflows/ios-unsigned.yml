@@ -12,8 +12,14 @@ on:
 
 jobs:
   build:
-    # Expo SDK 58 needs Xcode 27; the plain macos-26 image only has Xcode 26.x.
-    runs-on: xcode-27
+    # macOS runners can queue for a long time. Ask for two images at once and
+    # use whichever finishes: xcode-27 (Xcode 27, what Expo uses for SDK 58)
+    # and the much larger macos-26 pool (Xcode 26.x).
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [xcode-27, macos-26]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -68,6 +74,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: FitTracker-ipa
+          name: FitTracker-ipa-${{ matrix.runner }}
           path: FitTracker.ipa
           retention-days: 14
