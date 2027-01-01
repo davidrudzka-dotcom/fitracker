@@ -12,13 +12,14 @@ on:
 
 jobs:
   build:
-    # macOS runners can queue for a long time. Ask for two images at once and
-    # use whichever finishes: xcode-27 (Xcode 27, what Expo uses for SDK 58)
-    # and the much larger macos-26 pool (Xcode 26.x).
+    # macOS runners can queue for a long time (arm64 capacity is often short).
+    # Ask several pools at once and use whichever finishes:
+    # xcode-27 (Xcode 27, what Expo uses for SDK 58), macos-26 (arm64, Xcode 26.x)
+    # and the separate Intel pools.
     strategy:
       fail-fast: false
       matrix:
-        runner: [xcode-27, macos-26]
+        runner: [xcode-27, macos-26, macos-26-intel, macos-15-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
