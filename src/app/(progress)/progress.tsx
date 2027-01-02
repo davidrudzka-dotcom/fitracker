@@ -24,7 +24,7 @@ import { Icons } from '@/constants/icons';
 import { MacroColors, Spacing } from '@/constants/theme';
 import { listBodyWeights } from '@/db/body';
 import { dailyTotals, getGoals } from '@/db/nutrition';
-import { getMuscleSetsByWeek, listExerciseStats } from '@/db/training';
+import { getMuscleSetsByWeek, listExerciseStats, type ExerciseStats } from '@/db/training';
 import { useFocusData } from '@/hooks/use-focus-data';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -35,10 +35,19 @@ import {
   fromDayKey,
   toDayKey,
 } from '@/lib/format';
+import { formatSeconds, parseKind } from '@/lib/exercises';
 import { SECONDARY_WEIGHT, THRESHOLDS, type MuscleId } from '@/lib/muscles';
 
 const DAYS = 14;
 const WEEKS = 12;
+
+/** Best value of an exercise, in the unit it is logged in. */
+function describeBest(e: ExerciseStats): string {
+  const kind = parseKind(e.kind);
+  if (kind === 'time') return `Längste Dauer ${formatSeconds(e.best_seconds ?? 0)}`;
+  if (kind === 'bodyweight') return `Meiste Wdh. ${e.best_reps ?? 0}`;
+  return `Bestes Gewicht ${formatNumber(e.best_weight ?? 0, 2)} kg`;
+}
 
 export default function ProgressScreen() {
   const db = useSQLiteContext();
@@ -182,7 +191,7 @@ export default function ProgressScreen() {
                 <View style={{ flex: 1 }}>
                   <Label weight="600">{e.name}</Label>
                   <Label secondary size={13}>
-                    {e.workout_count}× trainiert · Bestes Gewicht {formatNumber(e.best_weight ?? 0, 2)} kg
+                    {e.workout_count}× trainiert · {describeBest(e)}
                   </Label>
                 </View>
                 <Chevron />

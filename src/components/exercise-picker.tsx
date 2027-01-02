@@ -5,6 +5,7 @@ import { Alert, Modal, ScrollView, View } from 'react-native';
 import { BodyMap } from '@/components/body-map';
 import {
   cycleMuscle,
+  KindSelector,
   MuscleSelector,
   SelectionLegend,
   useSelectionFill,
@@ -24,6 +25,7 @@ import { Icons } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
 import { createExercise, listExercises, type Exercise } from '@/db/training';
 import { useTheme } from '@/hooks/use-theme';
+import { KIND_INFO, parseKind, type ExerciseKind } from '@/lib/exercises';
 import { muscleLabel, parseMuscles } from '@/lib/muscles';
 
 type Props = {
@@ -39,6 +41,7 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
   const [query, setQuery] = useState('');
   const [newMuscles, setNewMuscles] = useState<MuscleSelection>({ primary: [], secondary: [] });
   const newFill = useSelectionFill(newMuscles);
+  const [newKind, setNewKind] = useState<ExerciseKind>('weight');
 
   useEffect(() => {
     if (visible) listExercises(db).then(setExercises);
@@ -52,6 +55,7 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
   function select(exercise: Exercise) {
     setQuery('');
     setNewMuscles({ primary: [], secondary: [] });
+    setNewKind('weight');
     onSelect(exercise);
   }
 
@@ -70,7 +74,7 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
   async function onCreate() {
     const name = query.trim();
     try {
-      select(await createExercise(db, name, newMuscles.primary, newMuscles.secondary));
+      select(await createExercise(db, name, newMuscles.primary, newMuscles.secondary, newKind));
     } catch {
       Alert.alert('Übung existiert bereits');
     }
@@ -106,6 +110,10 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
             <Card>
               <Label weight="600">„{query.trim()}“ neu anlegen</Label>
               <Label secondary size={13}>
+                Wie wird sie erfasst?
+              </Label>
+              <KindSelector value={newKind} onChange={setNewKind} />
+              <Label secondary size={13}>
                 Welche Muskeln trainiert die Übung?
               </Label>
               <BodyMap
@@ -133,11 +141,14 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
                     <Row onPress={() => select(e)}>
                       <View style={{ flex: 1 }}>
                         <Label weight="600">{e.name}</Label>
-                        {e.primary_muscles ? (
-                          <Label secondary size={12}>
-                            {parseMuscles(e.primary_muscles).map(muscleLabel).join(', ')}
-                          </Label>
-                        ) : null}
+                        <Label secondary size={12}>
+                          {[
+                            parseMuscles(e.primary_muscles).map(muscleLabel).join(', '),
+                            parseKind(e.kind) === 'weight' ? '' : KIND_INFO[parseKind(e.kind)].label,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </Label>
                       </View>
                       <IconButton
                         icon={Icons.add}

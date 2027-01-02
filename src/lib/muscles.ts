@@ -79,58 +79,6 @@ export const STATUS_LABELS: Record<MuscleStatus, string> = {
   good: `${THRESHOLDS.good}+ Sätze`,
 };
 
-/**
- * Muscles for the built-in exercises: [name, list group, primary, secondary].
- * Primary = the muscle the exercise is done for; secondary = clearly helps.
- */
-export const DEFAULT_EXERCISES: [string, string, MuscleId[], MuscleId[]][] = [
-  // Brust
-  ['Bankdrücken', 'Brust', ['chest'], ['front_delts', 'triceps']],
-  ['Schrägbankdrücken (Kurzhantel)', 'Brust', ['chest'], ['front_delts', 'triceps']],
-  ['Butterfly', 'Brust', ['chest'], ['front_delts']],
-  ['Dips', 'Brust', ['chest', 'triceps'], ['front_delts']],
-  ['Liegestütze', 'Brust', ['chest'], ['front_delts', 'triceps', 'abs']],
-  // Beine
-  ['Kniebeuge', 'Beine', ['quads', 'glutes'], ['adductors', 'lower_back']],
-  ['Beinpresse', 'Beine', ['quads'], ['glutes', 'adductors']],
-  ['Ausfallschritte', 'Beine', ['quads', 'glutes'], ['adductors', 'hamstrings']],
-  ['Bulgarische Kniebeuge', 'Beine', ['quads', 'glutes'], ['adductors', 'hamstrings']],
-  ['Hip Thrust', 'Beine', ['glutes'], ['hamstrings', 'abductors']],
-  ['Rumänisches Kreuzheben', 'Beine', ['hamstrings', 'glutes'], ['lower_back', 'adductors']],
-  ['Beinstrecker', 'Beine', ['quads'], []],
-  ['Beinbeuger', 'Beine', ['hamstrings'], ['calves']],
-  ['Adduktorenmaschine', 'Beine', ['adductors'], []],
-  ['Abduktorenmaschine', 'Beine', ['abductors'], ['glutes']],
-  ['Wadenheben', 'Beine', ['calves'], []],
-  // Rücken
-  ['Kreuzheben', 'Rücken', ['glutes', 'hamstrings', 'lower_back'], ['quads', 'traps', 'upper_back', 'forearms']],
-  ['Klimmzüge', 'Rücken', ['lats'], ['biceps', 'upper_back', 'forearms']],
-  ['Latzug', 'Rücken', ['lats'], ['biceps', 'upper_back']],
-  ['Langhantelrudern', 'Rücken', ['lats', 'upper_back'], ['rear_delts', 'biceps', 'lower_back']],
-  ['Kabelrudern', 'Rücken', ['upper_back', 'lats'], ['rear_delts', 'biceps']],
-  ['Kurzhantelrudern', 'Rücken', ['lats', 'upper_back'], ['rear_delts', 'biceps']],
-  ['Shrugs', 'Rücken', ['traps'], ['forearms']],
-  ['Rückenstrecker', 'Rücken', ['lower_back'], ['glutes', 'hamstrings']],
-  // Schultern
-  ['Schulterdrücken', 'Schultern', ['front_delts'], ['side_delts', 'triceps']],
-  ['Seitheben', 'Schultern', ['side_delts'], ['traps']],
-  ['Frontheben', 'Schultern', ['front_delts'], []],
-  ['Face Pulls', 'Schultern', ['rear_delts', 'upper_back'], ['traps']],
-  ['Reverse Butterfly', 'Schultern', ['rear_delts'], ['upper_back']],
-  // Arme
-  ['Bizepscurls', 'Arme', ['biceps'], ['forearms']],
-  ['Hammercurls', 'Arme', ['biceps', 'forearms'], []],
-  ['Trizepsdrücken am Kabel', 'Arme', ['triceps'], []],
-  ['French Press', 'Arme', ['triceps'], []],
-  ['Enges Bankdrücken', 'Arme', ['triceps'], ['chest', 'front_delts']],
-  // Bauch
-  ['Plank', 'Bauch', ['abs'], ['obliques']],
-  ['Crunches am Kabel', 'Bauch', ['abs'], []],
-  ['Beinheben hängend', 'Bauch', ['abs'], ['obliques', 'forearms']],
-  ['Russian Twist', 'Bauch', ['obliques'], ['abs']],
-  ['Seitstütz', 'Bauch', ['obliques'], ['abs', 'abductors']],
-];
-
 /** Fallback for exercises the user created before muscles existed. */
 export const GROUP_TO_MUSCLE: Record<string, MuscleId> = {
   Brust: 'chest',

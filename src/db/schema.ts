@@ -1,8 +1,9 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { DEFAULT_EXERCISES, GROUP_TO_MUSCLE, LEGACY_SHOULDERS } from '@/lib/muscles';
+import { DEFAULT_EXERCISES, RENAMED_EXERCISES } from '@/lib/exercises';
+import { GROUP_TO_MUSCLE, LEGACY_SHOULDERS } from '@/lib/muscles';
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 /** Runs once before any screen renders (SQLiteProvider onInit). */
 export async function migrateDatabase(db: SQLiteDatabase) {
@@ -69,6 +70,15 @@ export async function migrateDatabase(db: SQLiteDatabase) {
       `);
     }
 
+    if (version >= 1 && version < 4) {
+      // More specific names for built-in exercises that got variants. Done
+      // first, so the steps below find them under their new names. A name the
+      // user already uses for an own exercise is left alone (OR IGNORE).
+      for (const [from, to] of RENAMED_EXERCISES) {
+        await db.runAsync('UPDATE OR IGNORE exercises SET name = ? WHERE name = ?', to, from);
+      }
+    }
+
     if (version < 2) {
       await db.execAsync(`
         ALTER TABLE exercises ADD COLUMN primary_muscles TEXT NOT NULL DEFAULT '';
@@ -95,7 +105,7 @@ export async function migrateDatabase(db: SQLiteDatabase) {
       `);
 
       // Built-in exercises: add missing ones, then fill in their muscles.
-      for (const [name, group, primary, secondary] of DEFAULT_EXERCISES) {
+      for (const { name, group, primary, secondary } of DEFAULT_EXERCISES) {
         await db.runAsync(
           'INSERT OR IGNORE INTO exercises (name, muscle_group) VALUES (?, ?)',
           name,
@@ -122,7 +132,7 @@ export async function migrateDatabase(db: SQLiteDatabase) {
       // Finer muscle model. Built-in exercises get the new, more precise
       // assignment (muscles could not be edited before, so nothing is lost);
       // new built-in exercises are added.
-      for (const [name, group, primary, secondary] of DEFAULT_EXERCISES) {
+      for (const { name, group, primary, secondary } of DEFAULT_EXERCISES) {
         await db.runAsync(
           'INSERT OR IGNORE INTO exercises (name, muscle_group) VALUES (?, ?)',
           name,
@@ -161,6 +171,34 @@ export async function migrateDatabase(db: SQLiteDatabase) {
           row.id
         );
       }
+    }
+
+    if (version < 4) {
+      // How an exercise is logged (weight × reps, bodyweight reps, or time),
+      // and a duration for timed sets.
+      await db.execAsync(`
+        ALTER TABLE exercises ADD COLUMN kind TEXT NOT NULL DEFAULT 'weight';
+        ALTER TABLE sets ADD COLUMN seconds INTEGER NOT NULL DEFAULT 0;
+      `);
+      // New built-in exercises are added; muscles of existing ones stay as the
+      // user may have adjusted them. The kind is new, so it is set for all.
+      for (const { name, group, primary, secondary, kind } of DEFAULT_EXERCISES) {
+        await db.runAsync(
+          'INSERT OR IGNORE INTO exercises (name, muscle_group, primary_muscles, secondary_muscles, kind) VALUES (?, ?, ?, ?, ?)',
+          name,
+          group,
+          primary.join(','),
+          secondary.join(','),
+          kind
+        );
+        await db.runAsync('UPDATE exercises SET kind = ? WHERE name = ?', kind, name);
+      }
+      // Timed exercises logged before (e.g. Plank): the repetitions field held
+      // the seconds, so move it over.
+      await db.runAsync(`
+        UPDATE sets SET seconds = reps, reps = 0
+        WHERE seconds = 0 AND exercise_id IN (SELECT id FROM exercises WHERE kind = 'time')
+      `);
     }
 
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);

@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import type { ExerciseKind } from '@/lib/exercises';
 import { addDays, estimateOneRepMax, fromDayKey, weekStartKey } from '@/lib/format';
 import {
   muscleGroupOf,
@@ -15,9 +16,11 @@ export type Exercise = {
   /** Comma-separated muscle ids, see src/lib/muscles.ts. */
   primary_muscles: string;
   secondary_muscles: string;
+  /** How sets are logged: weight × reps, bodyweight reps, or seconds. */
+  kind: ExerciseKind;
 };
 
-const EXERCISE_COLUMNS = 'id, name, muscle_group, primary_muscles, secondary_muscles';
+const EXERCISE_COLUMNS = 'id, name, muscle_group, primary_muscles, secondary_muscles, kind';
 
 export type Workout = {
   id: number;
@@ -37,10 +40,15 @@ export type WorkoutSet = {
   id: number;
   workout_id: number;
   exercise_id: number;
+  /** Kilograms; for bodyweight and timed exercises the extra weight (0 = none). */
   weight: number;
   reps: number;
+  /** Duration of a timed set (kind 'time'), else 0. */
+  seconds: number;
   created_at: string;
 };
+
+export type SetValues = Pick<WorkoutSet, 'weight' | 'reps' | 'seconds'>;
 
 export type ExerciseProgressPoint = {
   workout_id: number;
@@ -48,11 +56,17 @@ export type ExerciseProgressPoint = {
   best_weight: number;
   best_e1rm: number;
   volume: number;
+  best_reps: number;
+  total_reps: number;
+  best_seconds: number;
+  total_seconds: number;
 };
 
 export type ExerciseStats = Exercise & {
   workout_count: number;
   best_weight: number | null;
+  best_reps: number | null;
+  best_seconds: number | null;
   last_trained: string | null;
 };
 
@@ -73,15 +87,17 @@ export async function createExercise(
   db: SQLiteDatabase,
   name: string,
   primary: MuscleId[],
-  secondary: MuscleId[]
+  secondary: MuscleId[],
+  kind: ExerciseKind = 'weight'
 ): Promise<Exercise> {
   const group = primary.length ? muscleGroupOf(primary[0]) : 'Sonstige';
   const result = await db.runAsync(
-    'INSERT INTO exercises (name, muscle_group, primary_muscles, secondary_muscles) VALUES (?, ?, ?, ?)',
+    'INSERT INTO exercises (name, muscle_group, primary_muscles, secondary_muscles, kind) VALUES (?, ?, ?, ?, ?)',
     name.trim(),
     group,
     primary.join(','),
-    secondary.join(',')
+    secondary.join(','),
+    kind
   );
   return {
     id: result.lastInsertRowId,
@@ -89,20 +105,21 @@ export async function createExercise(
     muscle_group: group,
     primary_muscles: primary.join(','),
     secondary_muscles: secondary.join(','),
+    kind,
   };
 }
 
-/** Changes which muscles an exercise counts for (also for past sets). */
-export async function updateExerciseMuscles(
+/** Changes an exercise's muscles (also for past sets) and how it is logged. */
+export async function updateExercise(
   db: SQLiteDatabase,
   id: number,
-  primary: MuscleId[],
-  secondary: MuscleId[]
+  changes: { primary: MuscleId[]; secondary: MuscleId[]; kind: ExerciseKind }
 ) {
   await db.runAsync(
-    'UPDATE exercises SET primary_muscles = ?, secondary_muscles = ? WHERE id = ?',
-    primary.join(','),
-    secondary.join(','),
+    'UPDATE exercises SET primary_muscles = ?, secondary_muscles = ?, kind = ? WHERE id = ?',
+    changes.primary.join(','),
+    changes.secondary.join(','),
+    changes.kind,
     id
   );
 }
@@ -120,9 +137,11 @@ export async function listExercisesForMuscle(db: SQLiteDatabase, muscle: MuscleI
 
 export function listExerciseStats(db: SQLiteDatabase) {
   return db.getAllAsync<ExerciseStats>(`
-    SELECT e.id, e.name, e.muscle_group, e.primary_muscles, e.secondary_muscles,
+    SELECT e.id, e.name, e.muscle_group, e.primary_muscles, e.secondary_muscles, e.kind,
            COUNT(DISTINCT s.workout_id) AS workout_count,
            MAX(s.weight) AS best_weight,
+           MAX(s.reps) AS best_reps,
+           MAX(s.seconds) AS best_seconds,
            MAX(w.started_at) AS last_trained
     FROM exercises e
     JOIN sets s ON s.exercise_id = e.id
@@ -165,7 +184,7 @@ export function listWorkouts(db: SQLiteDatabase, limit = 50) {
     SELECT w.*,
            COUNT(DISTINCT s.exercise_id) AS exercise_count,
            COUNT(s.id) AS set_count,
-           COALESCE(SUM(s.weight * s.reps), 0) AS volume,
+           COALESCE(SUM(CASE WHEN e.kind = 'weight' THEN s.weight * s.reps END), 0) AS volume,
            (SELECT GROUP_CONCAT(name, ', ') FROM (
               SELECT DISTINCT e.name FROM sets s2
               JOIN exercises e ON e.id = s2.exercise_id
@@ -173,6 +192,7 @@ export function listWorkouts(db: SQLiteDatabase, limit = 50) {
            )) AS exercise_names
     FROM workouts w
     LEFT JOIN sets s ON s.workout_id = w.id
+    LEFT JOIN exercises e ON e.id = s.exercise_id
     GROUP BY w.id
     ORDER BY w.started_at DESC
     LIMIT ?
@@ -194,15 +214,15 @@ export async function addSet(
   db: SQLiteDatabase,
   workoutId: number,
   exerciseId: number,
-  weight: number,
-  reps: number
+  values: SetValues
 ) {
   await db.runAsync(
-    'INSERT INTO sets (workout_id, exercise_id, weight, reps, created_at) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO sets (workout_id, exercise_id, weight, reps, seconds, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     workoutId,
     exerciseId,
-    weight,
-    reps,
+    values.weight,
+    values.reps,
+    values.seconds,
     new Date().toISOString()
   );
 }
@@ -236,9 +256,10 @@ export async function getExerciseProgress(db: SQLiteDatabase, exerciseId: number
     started_at: string;
     weight: number;
     reps: number;
+    seconds: number;
   }>(
     `
-    SELECT s.workout_id, w.started_at, s.weight, s.reps
+    SELECT s.workout_id, w.started_at, s.weight, s.reps, s.seconds
     FROM sets s JOIN workouts w ON w.id = s.workout_id
     WHERE s.exercise_id = ?
     ORDER BY w.started_at, s.id
@@ -254,10 +275,18 @@ export async function getExerciseProgress(db: SQLiteDatabase, exerciseId: number
       best_weight: 0,
       best_e1rm: 0,
       volume: 0,
+      best_reps: 0,
+      total_reps: 0,
+      best_seconds: 0,
+      total_seconds: 0,
     };
     point.best_weight = Math.max(point.best_weight, row.weight);
     point.best_e1rm = Math.max(point.best_e1rm, estimateOneRepMax(row.weight, row.reps));
     point.volume += row.weight * row.reps;
+    point.best_reps = Math.max(point.best_reps, row.reps);
+    point.total_reps += row.reps;
+    point.best_seconds = Math.max(point.best_seconds, row.seconds);
+    point.total_seconds += row.seconds;
     byWorkout.set(row.workout_id, point);
   }
   return [...byWorkout.values()];

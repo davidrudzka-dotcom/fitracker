@@ -29,26 +29,56 @@ import { Spacing } from '@/constants/theme';
 import {
   getExercise,
   getExerciseProgress,
-  updateExerciseMuscles,
+  updateExercise,
   type Exercise,
   type ExerciseProgressPoint,
 } from '@/db/training';
 import { useFocusData } from '@/hooks/use-focus-data';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  formatSeconds,
+  KIND_INFO,
+  parseKind,
+  type ExerciseKind,
+} from '@/lib/exercises';
 import { formatDateTime, formatNumber, formatShortDate } from '@/lib/format';
 import { parseMuscles } from '@/lib/muscles';
 
-const METRICS: { key: keyof ExerciseProgressPoint; label: string; unit: string }[] = [
-  { key: 'best_e1rm', label: 'Geschätztes 1RM', unit: ' kg' },
-  { key: 'best_weight', label: 'Höchstes Gewicht', unit: ' kg' },
-  { key: 'volume', label: 'Volumen', unit: ' kg' },
-];
+type Metric = { key: keyof ExerciseProgressPoint; label: string; unit: string };
+
+const METRICS: Record<ExerciseKind, Metric[]> = {
+  weight: [
+    { key: 'best_e1rm', label: 'Geschätztes 1RM', unit: 'kg' },
+    { key: 'best_weight', label: 'Höchstes Gewicht', unit: 'kg' },
+    { key: 'volume', label: 'Volumen', unit: 'kg' },
+  ],
+  bodyweight: [
+    { key: 'best_reps', label: 'Meiste Wdh.', unit: 'Wdh.' },
+    { key: 'total_reps', label: 'Wdh. gesamt', unit: 'Wdh.' },
+    { key: 'best_weight', label: 'Zusatzgewicht', unit: 'kg' },
+  ],
+  time: [
+    { key: 'best_seconds', label: 'Längste Dauer', unit: 's' },
+    { key: 'total_seconds', label: 'Gesamtdauer', unit: 's' },
+    { key: 'best_weight', label: 'Zusatzgewicht', unit: 'kg' },
+  ],
+};
+
+/** One workout of this exercise in a line, e.g. "80 kg · 1RM ≈ 93". */
+function describePoint(kind: ExerciseKind, p: ExerciseProgressPoint): string {
+  const extra = p.best_weight > 0 ? ` · +${formatNumber(p.best_weight, 2)} kg` : '';
+  if (kind === 'time') {
+    return `max. ${formatSeconds(p.best_seconds)} · gesamt ${formatSeconds(p.total_seconds)}${extra}`;
+  }
+  if (kind === 'bodyweight') return `max. ${p.best_reps} Wdh. · gesamt ${p.total_reps}${extra}`;
+  return `${formatNumber(p.best_weight, 2)} kg · 1RM ≈ ${formatNumber(p.best_e1rm, 1)}`;
+}
 
 export default function ExerciseProgress() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
   const theme = useTheme();
-  const [metric, setMetric] = useState(METRICS[0]);
+  const [metricIndex, setMetricIndex] = useState(0);
 
   const { data, reload } = useFocusData(useCallback(async () => {
     const exerciseId = Number(id);
@@ -61,6 +91,9 @@ export default function ExerciseProgress() {
 
   if (!data) return <Screen />;
   const { exercise, points } = data;
+  const kind = parseKind(exercise?.kind);
+  const metrics = METRICS[kind];
+  const metric = metrics[Math.min(metricIndex, metrics.length - 1)];
 
   const values = points.map((p) => Number(p[metric.key]));
   const first = values[0] ?? 0;
@@ -82,20 +115,20 @@ export default function ExerciseProgress() {
       ) : (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
-            {METRICS.map((m) => (
+            {metrics.map((m, i) => (
               <Chip
                 key={m.key}
                 label={m.label}
                 selected={m.key === metric.key}
-                onPress={() => setMetric(m)}
+                onPress={() => setMetricIndex(i)}
               />
             ))}
           </View>
 
           <Card>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Stat label="Aktuell" value={formatNumber(last, 1)} unit={metric.unit.trim()} />
-              <Stat label="Bestwert" value={formatNumber(best, 1)} unit={metric.unit.trim()} />
+              <Stat label="Aktuell" value={formatNumber(last, 1)} unit={metric.unit} />
+              <Stat label="Bestwert" value={formatNumber(best, 1)} unit={metric.unit} />
               {points.length > 1 ? (
                 <Stat
                   label="Seit Start"
@@ -124,15 +157,17 @@ export default function ExerciseProgress() {
                     {formatDateTime(p.started_at)}
                   </Label>
                   <Label secondary size={13} rounded>
-                    {formatNumber(p.best_weight, 2)} kg · 1RM ≈ {formatNumber(p.best_e1rm, 1)}
+                    {describePoint(kind, p)}
                   </Label>
                 </Row>
               </View>
             ))}
           </Card>
-          <Label secondary size={12}>
-            1RM geschätzt nach Epley: Gewicht × (1 + Wdh. / 30).
-          </Label>
+          {kind === 'weight' ? (
+            <Label secondary size={12}>
+              1RM geschätzt nach Epley: Gewicht × (1 + Wdh. / 30).
+            </Label>
+          ) : null}
         </>
       )}
     </Screen>
@@ -147,10 +182,11 @@ function ExerciseMuscles({ exercise, onChanged }: { exercise: Exercise; onChange
     primary: parseMuscles(exercise.primary_muscles),
     secondary: parseMuscles(exercise.secondary_muscles),
   };
+  const kind = parseKind(exercise.kind);
   const fill = useSelectionFill(selection);
 
-  async function save(value: MuscleSelection) {
-    await updateExerciseMuscles(db, exercise.id, value.primary, value.secondary);
+  async function save(value: MuscleSelection, newKind: ExerciseKind) {
+    await updateExercise(db, exercise.id, { ...value, kind: newKind });
     setEditing(false);
     onChanged();
   }
@@ -173,12 +209,14 @@ function ExerciseMuscles({ exercise, onChanged }: { exercise: Exercise; onChange
       <SelectionLegend />
       <Label secondary size={13} style={{ textAlign: 'center' }}>
         {describeSelection(selection)}
+        {'\n'}Erfasst als: {KIND_INFO[kind].label}
       </Label>
       <MuscleEditor
         key={editing ? 'open' : 'closed'}
         visible={editing}
         title={exercise.name}
         initial={selection}
+        initialKind={kind}
         onClose={() => setEditing(false)}
         onSave={save}
       />

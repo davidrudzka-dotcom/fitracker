@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { BodyMap, Legend } from '@/components/body-map';
-import { Button, Card, IconButton, Label, withAlpha } from '@/components/ui';
+import { Button, Card, Chip, IconButton, Label, withAlpha } from '@/components/ui';
 import { Icons } from '@/constants/icons';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { EXERCISE_KINDS, KIND_INFO, type ExerciseKind } from '@/lib/exercises';
 import { MUSCLE_GROUPS, MUSCLES, muscleLabel, type MuscleId } from '@/lib/muscles';
 
 export type MuscleSelection = { primary: MuscleId[]; secondary: MuscleId[] };
@@ -122,22 +123,47 @@ export function MuscleSelector({
   );
 }
 
-/** Full-screen sheet to change the muscles of an existing exercise. */
+/** How the exercise is logged: weight × reps, bodyweight reps, or time. */
+export function KindSelector({
+  value,
+  onChange,
+}: {
+  value: ExerciseKind;
+  onChange: (kind: ExerciseKind) => void;
+}) {
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
+        {EXERCISE_KINDS.map((k) => (
+          <Chip key={k} label={KIND_INFO[k].label} selected={k === value} onPress={() => onChange(k)} />
+        ))}
+      </View>
+      <Label secondary size={13}>
+        {KIND_INFO[value].hint}
+      </Label>
+    </View>
+  );
+}
+
+/** Full-screen sheet to change an existing exercise's muscles and kind. */
 export function MuscleEditor({
   visible,
   title,
   initial,
+  initialKind,
   onClose,
   onSave,
 }: {
   visible: boolean;
   title: string;
   initial: MuscleSelection;
+  initialKind: ExerciseKind;
   onClose: () => void;
-  onSave: (value: MuscleSelection) => void;
+  onSave: (value: MuscleSelection, kind: ExerciseKind) => void;
 }) {
   const theme = useTheme();
   const [value, setValue] = useState(initial);
+  const [kind, setKind] = useState(initialKind);
   const fill = useSelectionFill(value);
 
   return (
@@ -152,7 +178,7 @@ export function MuscleEditor({
           }}>
           <View style={{ flex: 1 }}>
             <Label weight="700" size={22} style={{ letterSpacing: -0.4 }}>
-              Muskeln anpassen
+              Übung anpassen
             </Label>
             <Label secondary size={14} numberOfLines={1}>
               {title}
@@ -161,6 +187,12 @@ export function MuscleEditor({
           <IconButton icon={Icons.close} accessibilityLabel="Schließen" onPress={onClose} size={34} />
         </View>
         <ScrollView contentContainerStyle={{ padding: Spacing.three, paddingTop: 0, gap: 14, paddingBottom: 60 }}>
+          <Card>
+            <Label weight="600" size={17}>
+              Erfassung
+            </Label>
+            <KindSelector value={kind} onChange={setKind} />
+          </Card>
           <Card>
             <BodyMap fill={fill} onPressMuscle={(m) => setValue(cycleMuscle(value, m))} />
             <SelectionLegend />
@@ -176,7 +208,7 @@ export function MuscleEditor({
             title="Speichern"
             icon={Icons.check}
             disabled={value.primary.length === 0}
-            onPress={() => onSave(value)}
+            onPress={() => onSave(value, kind)}
           />
         </ScrollView>
       </View>
