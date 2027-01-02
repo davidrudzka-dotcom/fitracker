@@ -28,6 +28,11 @@ export function formatDayLabel(day: string): string {
   });
 }
 
+/** "Samstag, 2. Januar" */
+export function formatLongDate(date: Date): string {
+  return date.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleDateString('de-DE', {
     weekday: 'short',

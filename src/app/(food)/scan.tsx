@@ -2,10 +2,11 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Label } from '@/components/ui';
+import { Button, Icon, Label } from '@/components/ui';
+import { Icons } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
 import { getFoodByBarcode } from '@/db/nutrition';
 import { lookupBarcode } from '@/lib/open-food-facts';
@@ -85,7 +86,14 @@ export default function ScanScreen() {
       {/* Transparent overlay: a background colour here would hide the camera image. */}
       <SafeAreaView style={styles.overlay}>
         <View style={{ alignItems: 'flex-end', padding: Spacing.three }}>
-          <Button title="Schließen" variant="secondary" onPress={() => router.back()} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Schließen"
+            onPress={() => router.back()}
+            hitSlop={8}
+            style={({ pressed }) => [styles.close, { opacity: pressed ? 0.7 : 1 }]}>
+            <Icon icon={Icons.close} size={18} color="white" />
+          </Pressable>
         </View>
         <View style={styles.center}>
           <View style={styles.frame} />
@@ -114,6 +122,14 @@ const styles = StyleSheet.create({
     pointerEvents: 'box-none',
   },
   center: { alignItems: 'center', justifyContent: 'center' },
+  close: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   frame: {
     width: 280,
     height: 160,

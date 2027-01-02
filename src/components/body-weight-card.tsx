@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
-import { Button, Card, Divider, Field, Label, Row } from '@/components/ui';
+import { Button, Card, Divider, Field, IconBadge, Label, Row, Stat } from '@/components/ui';
+import { Icons } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
 import { deleteBodyWeight, saveBodyWeight, type BodyWeight } from '@/db/body';
 import { useTheme } from '@/hooks/use-theme';
@@ -66,25 +67,19 @@ export function BodyWeightCard({
 
   return (
     <Card>
-      <View style={{ flexDirection: 'row', gap: Spacing.four }}>
-        <View>
-          <Label secondary size={12}>
-            Aktuell
-          </Label>
-          <Label weight="800" size={22}>
-            {latest ? `${formatNumber(latest.weight, 1)} kg` : '–'}
-          </Label>
-        </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.four }}>
+        <IconBadge icon={Icons.scale} size={44} />
+        <Stat
+          label="Aktuell"
+          value={latest ? formatNumber(latest.weight, 1) : '–'}
+          unit={latest ? 'kg' : undefined}
+        />
         {change !== null ? (
-          <View>
-            <Label secondary size={12}>
-              Letzte {CHART_DAYS} Tage
-            </Label>
-            <Label weight="800" size={22}>
-              {change > 0 ? '+' : ''}
-              {formatNumber(change, 1)} kg
-            </Label>
-          </View>
+          <Stat
+            label={`Letzte ${CHART_DAYS} Tage`}
+            value={`${change > 0 ? '+' : ''}${formatNumber(change, 1)}`}
+            unit="kg"
+          />
         ) : null}
       </View>
 
@@ -105,15 +100,17 @@ export function BodyWeightCard({
           placeholder={latest ? formatNumber(latest.weight, 1) : 'z. B. 80,5'}
           style={{ flex: 1 }}
         />
-        <Button title="Speichern" disabled={!valid} onPress={onSave} />
+        <Button title="Speichern" icon={Icons.check} disabled={!valid} onPress={onSave} />
       </View>
 
       {entries.slice(0, 5).map((entry) => (
         <View key={entry.id}>
           <Divider />
-          <Row onLongPress={() => confirmDelete(entry)}>
+          <Row onLongPress={() => confirmDelete(entry)} style={{ paddingVertical: 8 }}>
             <Label style={{ flex: 1 }}>{formatDayLabel(entry.day)}</Label>
-            <Label weight="600">{formatNumber(entry.weight, 1)} kg</Label>
+            <Label weight="700" rounded>
+              {formatNumber(entry.weight, 1)} kg
+            </Label>
           </Row>
         </View>
       ))}

@@ -1,7 +1,8 @@
 import { View } from 'react-native';
 
+import { Ring } from '@/components/charts';
 import { Card, Label, ProgressBar } from '@/components/ui';
-import { MacroColors, Spacing } from '@/constants/theme';
+import { MacroColors, Radius } from '@/constants/theme';
 import type { Goals, Totals } from '@/db/nutrition';
 import { useTheme } from '@/hooks/use-theme';
 import { formatNumber } from '@/lib/format';
@@ -9,6 +10,7 @@ import { formatNumber } from '@/lib/format';
 export function MacroSummary({ totals, goals }: { totals: Totals; goals: Goals }) {
   const theme = useTheme();
   const remaining = goals.kcal - totals.kcal;
+  const over = remaining < 0;
 
   const macros = [
     { label: 'Eiweiß', value: totals.protein, goal: goals.protein, color: MacroColors.protein },
@@ -17,44 +19,56 @@ export function MacroSummary({ totals, goals }: { totals: Totals; goals: Goals }
   ];
 
   return (
-    <Card style={{ gap: Spacing.three }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <View>
-          <Label secondary size={13}>
-            Kalorien
-          </Label>
-          <Label weight="800" size={34}>
-            {formatNumber(totals.kcal)}
-            <Label secondary size={17}>
-              {' '}
-              / {formatNumber(goals.kcal)} kcal
-            </Label>
+    <Card style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Label weight="700" size={17}>
+          Kalorien
+        </Label>
+        <View
+          style={{
+            backgroundColor: over ? theme.dangerSoft : theme.tintSoft,
+            borderRadius: Radius.pill,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+          }}>
+          <Label
+            size={13}
+            weight="700"
+            rounded
+            style={{ color: over ? theme.danger : theme.tint }}>
+            {over ? `${formatNumber(-remaining)} drüber` : `${formatNumber(remaining)} übrig`}
           </Label>
         </View>
-        <Label
-          weight="600"
-          size={14}
-          style={{ color: remaining < 0 ? theme.danger : theme.textSecondary, marginBottom: 6 }}>
-          {remaining >= 0
-            ? `${formatNumber(remaining)} übrig`
-            : `${formatNumber(-remaining)} drüber`}
-        </Label>
       </View>
-      <ProgressBar value={totals.kcal} max={goals.kcal} color={theme.tint} />
 
-      <View style={{ flexDirection: 'row', gap: Spacing.three }}>
-        {macros.map((m) => (
-          <View key={m.label} style={{ flex: 1, gap: Spacing.one }}>
-            <Label secondary size={12}>
-              {m.label}
-            </Label>
-            <Label weight="700" size={15}>
-              {formatNumber(m.value)}
-              <Label secondary size={12}> / {formatNumber(m.goal)} g</Label>
-            </Label>
-            <ProgressBar value={m.value} max={m.goal} color={m.color} />
-          </View>
-        ))}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+        <Ring value={totals.kcal} max={goals.kcal} size={128} stroke={14}>
+          <Label rounded weight="800" size={26}>
+            {formatNumber(totals.kcal)}
+          </Label>
+          <Label secondary size={12} weight="600">
+            von {formatNumber(goals.kcal)}
+          </Label>
+        </Ring>
+
+        <View style={{ flex: 1, gap: 12 }}>
+          {macros.map((m) => (
+            <View key={m.label} style={{ gap: 5 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Label size={13} weight="600">
+                  {m.label}
+                </Label>
+                <Label secondary size={12} weight="600" rounded>
+                  <Label size={12} weight="700" rounded>
+                    {formatNumber(m.value)}
+                  </Label>{' '}
+                  / {formatNumber(m.goal)} g
+                </Label>
+              </View>
+              <ProgressBar value={m.value} max={m.goal} color={m.color} />
+            </View>
+          ))}
+        </View>
       </View>
     </Card>
   );

@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, View } from 'react-native';
 
-import { Button, Card, Field, Label, Screen } from '@/components/ui';
+import { Button, Card, Chip, Field, Label, Screen } from '@/components/ui';
 import { MacroColors, Spacing } from '@/constants/theme';
 import {
   addEntry,
@@ -157,21 +157,9 @@ export default function AddFood() {
           keyboardType="decimal-pad"
           selectTextOnFocus
         />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
           {MEALS.map((m) => (
-            <Pressable
-              key={m}
-              onPress={() => setMeal(m)}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 16,
-                backgroundColor: m === meal ? theme.tint : theme.backgroundSelected,
-              }}>
-              <Label size={14} style={{ color: m === meal ? theme.tintText : theme.text }}>
-                {m}
-              </Label>
-            </Pressable>
+            <Chip key={m} label={m} selected={m === meal} onPress={() => setMeal(m)} />
           ))}
         </View>
       </Card>
@@ -198,7 +186,7 @@ export default function AddFood() {
 function Stat({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <View style={{ alignItems: 'center', flex: 1 }}>
-      <Label weight="800" size={20} style={{ color }}>
+      <Label weight="800" size={22} rounded style={{ color }}>
         {formatNumber(value)}
       </Label>
       <Label secondary size={12}>

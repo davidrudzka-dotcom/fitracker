@@ -254,6 +254,8 @@ export type MuscleWeeks = {
   /** Week start keys (Mondays, YYYY-MM-DD), oldest first. */
   weeks: string[];
   counts: Record<string, MuscleCounts>;
+  /** Logged sets per week (each set once). */
+  totals: Record<string, number>;
 };
 
 /**
@@ -264,6 +266,7 @@ export async function getMuscleSetsByWeek(db: SQLiteDatabase, weeks: number): Pr
   const current = weekStartKey(new Date());
   const keys = Array.from({ length: weeks }, (_, i) => addDays(current, -7 * (weeks - 1 - i)));
   const counts: Record<string, MuscleCounts> = Object.fromEntries(keys.map((k) => [k, {}]));
+  const totals: Record<string, number> = Object.fromEntries(keys.map((k) => [k, 0]));
 
   const rows = await db.getAllAsync<{
     started_at: string;
@@ -281,12 +284,14 @@ export async function getMuscleSetsByWeek(db: SQLiteDatabase, weeks: number): Pr
   );
 
   for (const row of rows) {
-    const week = counts[weekStartKey(new Date(row.started_at))];
+    const key = weekStartKey(new Date(row.started_at));
+    const week = counts[key];
     if (!week) continue;
+    totals[key] += 1;
     for (const m of parseMuscles(row.primary_muscles)) week[m] = (week[m] ?? 0) + 1;
     for (const m of parseMuscles(row.secondary_muscles)) {
       week[m] = (week[m] ?? 0) + SECONDARY_WEIGHT;
     }
   }
-  return { weeks: keys, counts };
+  return { weeks: keys, counts, totals };
 }

@@ -5,6 +5,7 @@ import { Alert } from 'react-native';
 
 import { Button, Label, Screen } from '@/components/ui';
 import { WorkoutEditor } from '@/components/workout-editor';
+import { Icons } from '@/constants/icons';
 import { deleteWorkout, getWorkout, type Workout } from '@/db/training';
 import { formatDateTime } from '@/lib/format';
 
@@ -38,11 +39,15 @@ export default function WorkoutScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Training' }} />
-      <Label weight="700" size={18}>
+      <Label
+        secondary
+        size={13}
+        weight="700"
+        style={{ textTransform: 'uppercase', letterSpacing: 0.8, paddingHorizontal: 4 }}>
         {formatDateTime(workout.started_at)}
       </Label>
       <WorkoutEditor initialWorkoutId={workoutId} />
-      <Button title="Training löschen" variant="danger" onPress={onDelete} />
+      <Button title="Training löschen" icon={Icons.trash} variant="danger" onPress={onDelete} />
     </Screen>
   );
 }

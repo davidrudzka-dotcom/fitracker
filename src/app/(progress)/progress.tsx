@@ -7,16 +7,20 @@ import { BodyMap, StatusLegend, useMuscleColor } from '@/components/body-map';
 import { BodyWeightCard } from '@/components/body-weight-card';
 import { BarChart } from '@/components/charts';
 import {
-  Button,
   Card,
+  Chevron,
   Divider,
   EmptyState,
+  IconBadge,
+  IconButton,
   Label,
   ProgressBar,
   Row,
   Screen,
   SectionTitle,
+  Stat,
 } from '@/components/ui';
+import { Icons } from '@/constants/icons';
 import { MacroColors, Spacing } from '@/constants/theme';
 import { listBodyWeights } from '@/db/body';
 import { dailyTotals, getGoals } from '@/db/nutrition';
@@ -83,6 +87,7 @@ export default function ProgressScreen() {
   const label = (day: string) => formatShortDate(fromDayKey(day).toISOString());
   const weekKey = data.muscleWeeks.weeks[WEEKS - 1 + weekOffset];
   const counts = data.muscleWeeks.counts[weekKey] ?? {};
+  const totalSets = data.muscleWeeks.totals[weekKey] ?? 0;
   const openMuscle = (m: MuscleId) =>
     router.push({ pathname: '/muscle/[id]', params: { id: m } });
 
@@ -91,16 +96,23 @@ export default function ProgressScreen() {
       <SectionTitle>Muskeln</SectionTitle>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Button
-            title="‹"
-            variant="secondary"
+          <IconButton
+            icon={Icons.back}
+            accessibilityLabel="Vorherige Woche"
+            size={36}
             disabled={weekOffset <= -(WEEKS - 1)}
             onPress={() => setWeekOffset(weekOffset - 1)}
           />
-          <Label weight="700">{formatWeekLabel(weekKey)}</Label>
-          <Button
-            title="›"
-            variant="secondary"
+          <View style={{ alignItems: 'center' }}>
+            <Label weight="700">{formatWeekLabel(weekKey)}</Label>
+            <Label secondary size={12} weight="600" rounded>
+              {totalSets} {totalSets === 1 ? 'Satz' : 'Sätze'} trainiert
+            </Label>
+          </View>
+          <IconButton
+            icon={Icons.forward}
+            accessibilityLabel="Nächste Woche"
+            size={36}
             disabled={weekOffset >= 0}
             onPress={() => setWeekOffset(weekOffset + 1)}
           />
@@ -109,26 +121,26 @@ export default function ProgressScreen() {
         <StatusLegend />
       </Card>
 
-      <Card style={{ paddingVertical: Spacing.one }}>
+      <Card style={{ paddingVertical: 6 }}>
         {MUSCLES.map((m, i) => {
           const sets = counts[m.id] ?? 0;
           return (
             <View key={m.id}>
-              {i > 0 ? <Divider /> : null}
+              {i > 0 ? <Divider inset={22} /> : null}
               <Row onPress={() => openMuscle(m.id)}>
                 <View
                   style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: muscleColor(sets) }}
                 />
                 <View style={{ flex: 1, gap: 4 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Label>{m.label}</Label>
-                    <Label weight="600">
+                    <Label weight="600">{m.label}</Label>
+                    <Label weight="700" rounded secondary={sets === 0}>
                       {formatNumber(sets, 1)} {sets === 1 ? 'Satz' : 'Sätze'}
                     </Label>
                   </View>
                   <ProgressBar value={sets} max={THRESHOLDS.good * 2} color={muscleColor(sets)} />
                 </View>
-                <Label secondary>›</Label>
+                <Chevron />
               </Row>
             </View>
           );
@@ -145,31 +157,10 @@ export default function ProgressScreen() {
 
       <SectionTitle>Ernährung · letzte {DAYS} Tage</SectionTitle>
       <Card>
-        <View style={{ flexDirection: 'row', gap: Spacing.four }}>
-          <View>
-            <Label secondary size={12}>
-              Ø Kalorien
-            </Label>
-            <Label weight="800" size={22}>
-              {formatNumber(data.avgKcal)}
-            </Label>
-          </View>
-          <View>
-            <Label secondary size={12}>
-              Ø Eiweiß
-            </Label>
-            <Label weight="800" size={22}>
-              {formatNumber(data.avgProtein)} g
-            </Label>
-          </View>
-          <View>
-            <Label secondary size={12}>
-              Tage erfasst
-            </Label>
-            <Label weight="800" size={22}>
-              {data.loggedDays}
-            </Label>
-          </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Stat label="Ø Kalorien" value={formatNumber(data.avgKcal)} unit="kcal" />
+          <Stat label="Ø Eiweiß" value={formatNumber(data.avgProtein)} unit="g" />
+          <Stat label="Tage erfasst" value={String(data.loggedDays)} />
         </View>
         <Label secondary size={13} style={{ marginTop: Spacing.two }}>
           Kalorien pro Tag (gestrichelt: Ziel {formatNumber(data.goals.kcal)})
@@ -195,23 +186,25 @@ export default function ProgressScreen() {
         <EmptyState
           title="Noch keine Daten"
           text="Sobald du Sätze loggst, siehst du hier deine Entwicklung pro Übung."
+          icon={Icons.trend}
         />
       ) : (
-        <Card style={{ paddingVertical: Spacing.one }}>
+        <Card style={{ paddingVertical: 6 }}>
           {data.exercises.map((e, i) => (
             <View key={e.id}>
-              {i > 0 ? <Divider /> : null}
+              {i > 0 ? <Divider inset={48} /> : null}
               <Row
                 onPress={() =>
                   router.push({ pathname: '/exercise/[id]', params: { id: String(e.id) } })
                 }>
+                <IconBadge icon={Icons.trend} />
                 <View style={{ flex: 1 }}>
                   <Label weight="600">{e.name}</Label>
                   <Label secondary size={13}>
                     {e.workout_count}× trainiert · Bestes Gewicht {formatNumber(e.best_weight ?? 0, 2)} kg
                   </Label>
                 </View>
-                <Label secondary>›</Label>
+                <Chevron />
               </Row>
             </View>
           ))}

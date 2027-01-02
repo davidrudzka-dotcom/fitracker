@@ -17,12 +17,16 @@ iOS-App (Expo / React Native) zum Tracken von Krafttraining und Ernährung. Alle
 
 Änderungen am Code werden sofort auf dem iPhone neu geladen.
 
+Vorschau im Browser (ohne iPhone): `npx expo start --web`. Dafür ist die
+`metro.config.js` da, die Datenbank läuft dann im Browser.
+
 ## Funktionen
 
 **Training**
 - Übungen direkt hinzufügen, ohne „Training starten“: der Tag wird automatisch zum Training
 - Sätze mit Gewicht und Wiederholungen, Werte vom letzten Mal werden vorgeschlagen
-- Stoppuhr, auf Wunsch nach jedem Satz automatisch neu gestartet (Pausenzeit)
+- Stoppuhr mit Gesamtzeit und Rundenzeit; auf Wunsch startet nach jedem Satz
+  automatisch eine neue Runde (Pausenzeit). Läuft weiter, auch wenn die App geschlossen wird
 - Verlauf aller Trainings, vergangene Trainings nachträglich bearbeitbar
 
 **Ernährung**

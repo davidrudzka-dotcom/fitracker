@@ -3,7 +3,20 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, View } from 'react-native';
 
-import { Button, Card, Divider, Field, Label, Row, Screen, SectionTitle } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Chevron,
+  Divider,
+  Field,
+  Icon,
+  IconBadge,
+  Label,
+  Row,
+  Screen,
+  SectionTitle,
+} from '@/components/ui';
+import { Icons } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
 import {
   applyTemplate,
@@ -16,6 +29,7 @@ import {
   type MealTemplate,
   type NewFood,
 } from '@/db/nutrition';
+import { useTheme } from '@/hooks/use-theme';
 import { formatNumber } from '@/lib/format';
 import { searchFoods } from '@/lib/open-food-facts';
 
@@ -25,13 +39,15 @@ function FoodRow({ food, onPress }: { food: NewFood; onPress: () => void }) {
   return (
     <Row onPress={onPress}>
       <View style={{ flex: 1 }}>
-        <Label numberOfLines={1}>{food.name}</Label>
+        <Label numberOfLines={1} weight="600">
+          {food.name}
+        </Label>
         <Label secondary size={13} numberOfLines={1}>
           {food.brand ? `${food.brand} · ` : ''}
           {formatNumber(food.kcal)} kcal · E {formatNumber(food.protein, 1)} g / 100 g
         </Label>
       </View>
-      <Label secondary>›</Label>
+      <Chevron />
     </Row>
   );
 }
@@ -45,6 +61,7 @@ export default function FoodSearch() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [templates, setTemplates] = useState<MealTemplate[]>([]);
+  const theme = useTheme();
 
   useEffect(() => {
     searchLocalFoods(db, query).then(setRecent);
@@ -125,14 +142,16 @@ export default function FoodSearch() {
       />
       <View style={{ flexDirection: 'row', gap: Spacing.two }}>
         <Button
-          title="Barcode scannen"
+          title="Barcode"
+          icon={Icons.barcode}
           variant="secondary"
           style={{ flex: 1 }}
           onPress={() => router.push({ pathname: '/scan', params: { day, meal } })}
         />
         <Button
           title="Manuell"
-          variant="secondary"
+          icon={Icons.edit}
+          variant="neutral"
           style={{ flex: 1 }}
           onPress={() => router.push({ pathname: '/add-food', params: { day, meal, manual: '1' } })}
         />
@@ -141,19 +160,22 @@ export default function FoodSearch() {
       {visibleTemplates.length > 0 ? (
         <>
           <SectionTitle>Vorlagen</SectionTitle>
-          <Card style={{ paddingVertical: Spacing.one }}>
+          <Card style={{ paddingVertical: 6 }}>
             {visibleTemplates.map((t, i) => (
               <View key={t.id}>
-                {i > 0 ? <Divider /> : null}
+                {i > 0 ? <Divider inset={48} /> : null}
                 <Row onPress={() => addFromTemplate(t)} onLongPress={() => confirmDeleteTemplate(t)}>
+                  <IconBadge icon={Icons.bookmark} />
                   <View style={{ flex: 1 }}>
-                    <Label numberOfLines={1}>{t.name}</Label>
+                    <Label numberOfLines={1} weight="600">
+                      {t.name}
+                    </Label>
                     <Label secondary size={13}>
                       {t.item_count} Lebensmittel · {formatNumber(t.kcal)} kcal · E{' '}
                       {formatNumber(t.protein)} g
                     </Label>
                   </View>
-                  <Label secondary>＋</Label>
+                  <Icon icon={Icons.add} size={16} color={theme.tint} />
                 </Row>
               </View>
             ))}
@@ -167,7 +189,7 @@ export default function FoodSearch() {
       {recent.length > 0 ? (
         <>
           <SectionTitle>Zuletzt verwendet</SectionTitle>
-          <Card style={{ paddingVertical: Spacing.one }}>
+          <Card style={{ paddingVertical: 6 }}>
             {recent.map((f, i) => (
               <View key={f.id}>
                 {i > 0 ? <Divider /> : null}
@@ -186,7 +208,7 @@ export default function FoodSearch() {
         <Label secondary>Keine Treffer. Versuch einen anderen Begriff oder trag es manuell ein.</Label>
       ) : null}
       {searching && online.length > 0 ? (
-        <Card style={{ paddingVertical: Spacing.one }}>
+        <Card style={{ paddingVertical: 6 }}>
           {online.map((f, i) => (
             <View key={`${f.barcode ?? f.name}-${i}`}>
               {i > 0 ? <Divider /> : null}

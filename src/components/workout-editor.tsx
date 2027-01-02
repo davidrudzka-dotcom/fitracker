@@ -3,8 +3,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import { ExercisePicker } from '@/components/exercise-picker';
-import { Button, Card, Divider, Field, Label, Row } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import {
+  Button,
+  Card,
+  Divider,
+  EmptyState,
+  Field,
+  IconBadge,
+  Label,
+  Row,
+  Stat,
+} from '@/components/ui';
+import { Icons } from '@/constants/icons';
+import { Radius, Spacing } from '@/constants/theme';
 import {
   addSet,
   deleteSet,
@@ -17,6 +28,7 @@ import {
 } from '@/db/training';
 import { useTheme } from '@/hooks/use-theme';
 import { estimateOneRepMax, formatNumber, parseDecimal } from '@/lib/format';
+import { muscleLabel, parseMuscles } from '@/lib/muscles';
 
 type Props = {
   /** null: no workout yet today; it is created with the first logged set. */
@@ -71,18 +83,19 @@ export function WorkoutEditor({ initialWorkoutId, onSetLogged }: Props) {
   return (
     <>
       {sets.length > 0 ? (
-        <Label secondary size={14}>
-          {sets.length} Sätze · {formatNumber(volume)} kg Volumen
-        </Label>
+        <Card style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Stat label="Übungen" value={String(exerciseOrder.length)} />
+          <Stat label="Sätze" value={String(sets.length)} />
+          <Stat label="Volumen" value={formatNumber(volume)} unit="kg" />
+        </Card>
       ) : null}
 
       {exerciseOrder.length === 0 ? (
-        <Card style={{ alignItems: 'center', paddingVertical: Spacing.four }}>
-          <Label weight="600">Noch keine Übungen</Label>
-          <Label secondary size={14} style={{ textAlign: 'center', marginTop: Spacing.one }}>
-            Füge eine Übung hinzu und trag deine Sätze ein. Alles wird automatisch gespeichert.
-          </Label>
-        </Card>
+        <EmptyState
+          icon={Icons.dumbbell}
+          title="Noch keine Übungen"
+          text="Füge eine Übung hinzu und trag deine Sätze ein. Alles wird automatisch gespeichert."
+        />
       ) : null}
 
       {exerciseOrder.map((exerciseId) => {
@@ -100,7 +113,7 @@ export function WorkoutEditor({ initialWorkoutId, onSetLogged }: Props) {
         );
       })}
 
-      <Button title="＋ Übung hinzufügen" onPress={() => setPickerOpen(true)} />
+      <Button title="Übung hinzufügen" icon={Icons.add} onPress={() => setPickerOpen(true)} />
 
       <ExercisePicker
         visible={pickerOpen}
@@ -153,6 +166,8 @@ function ExerciseBlock({
   const r = parseInt(reps, 10);
   const valid = Number.isFinite(w) && w >= 0 && Number.isFinite(r) && r > 0;
 
+  const muscles = parseMuscles(exercise.primary_muscles).map(muscleLabel).join(', ');
+
   function confirmDelete(setId: number) {
     Alert.alert('Satz löschen?', undefined, [
       { text: 'Abbrechen', style: 'cancel' },
@@ -162,41 +177,72 @@ function ExerciseBlock({
 
   return (
     <Card>
-      <Label weight="700" size={18}>
-        {exercise.name}
-      </Label>
-      {previous.length > 0 ? (
-        <Label secondary size={13}>
-          Letztes Mal: {previous.map((p) => `${formatNumber(p.weight, 2)}×${p.reps}`).join('  ')}
-        </Label>
-      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <IconBadge icon={Icons.dumbbell} size={40} />
+        <View style={{ flex: 1 }}>
+          <Label weight="700" size={18}>
+            {exercise.name}
+          </Label>
+          {muscles ? (
+            <Label secondary size={13}>
+              {muscles}
+            </Label>
+          ) : null}
+        </View>
+      </View>
 
-      {sets.map((s, i) => (
-        <View key={s.id}>
-          <Divider />
-          <Row onLongPress={() => confirmDelete(s.id)}>
+      {previous.length > 0 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+          <Label secondary size={12} weight="600">
+            Letztes Mal
+          </Label>
+          {previous.map((p) => (
             <View
+              key={p.id}
               style={{
-                width: 26,
-                height: 26,
-                borderRadius: 13,
                 backgroundColor: theme.backgroundSelected,
-                alignItems: 'center',
-                justifyContent: 'center',
+                borderRadius: Radius.pill,
+                paddingHorizontal: 9,
+                paddingVertical: 3,
               }}>
-              <Label size={13} weight="700">
-                {i + 1}
+              <Label size={12} weight="600" rounded>
+                {formatNumber(p.weight, 2)} × {p.reps}
               </Label>
             </View>
-            <Label weight="600" style={{ flex: 1 }}>
-              {formatNumber(s.weight, 2)} kg × {s.reps}
-            </Label>
-            <Label secondary size={13}>
-              1RM ≈ {formatNumber(estimateOneRepMax(s.weight, s.reps), 1)} kg
-            </Label>
-          </Row>
+          ))}
         </View>
-      ))}
+      ) : null}
+
+      {sets.length > 0 ? (
+        <View>
+          {sets.map((s, i) => (
+            <View key={s.id}>
+              {i > 0 ? <Divider inset={40} /> : null}
+              <Row onLongPress={() => confirmDelete(s.id)} style={{ paddingVertical: 8 }}>
+                <View
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    backgroundColor: theme.tintSoft,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Label size={13} weight="800" rounded style={{ color: theme.tint }}>
+                    {i + 1}
+                  </Label>
+                </View>
+                <Label weight="700" size={17} rounded style={{ flex: 1 }}>
+                  {formatNumber(s.weight, 2)} kg × {s.reps}
+                </Label>
+                <Label secondary size={13} rounded>
+                  1RM {formatNumber(estimateOneRepMax(s.weight, s.reps), 1)}
+                </Label>
+              </Row>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-end' }}>
         <Field
@@ -215,7 +261,7 @@ function ExerciseBlock({
           placeholder="0"
           style={{ flex: 1 }}
         />
-        <Button title="＋ Satz" disabled={!valid} onPress={() => onAdd(w, r)} />
+        <Button title="Satz" icon={Icons.add} disabled={!valid} onPress={() => onAdd(w, r)} />
       </View>
       {sets.length > 0 ? (
         <Label secondary size={12}>

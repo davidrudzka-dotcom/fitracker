@@ -1,9 +1,68 @@
-import { useState } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { useId, useState, type PropsWithChildren } from 'react';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import Svg, {
+  Circle,
+  Defs,
+  Line,
+  LinearGradient,
+  Path,
+  Rect,
+  Stop,
+  Text as SvgText,
+} from 'react-native-svg';
 
+import { Gradient } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatNumber } from '@/lib/format';
+
+/** Unique id for SVG gradients (useId contains characters SVG urls dislike). */
+function useSvgId(prefix: string) {
+  return prefix + useId().replace(/[^a-zA-Z0-9]/g, '');
+}
+
+/** Progress ring with the hero gradient; children are centred inside. */
+export function Ring({
+  value,
+  max,
+  size = 120,
+  stroke = 12,
+  children,
+}: PropsWithChildren<{ value: number; max: number; size?: number; stroke?: number }>) {
+  const theme = useTheme();
+  const id = useSvgId('ring');
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const ratio = max > 0 ? Math.min(value / max, 1) : 0;
+  const mid = size / 2;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={Gradient[0]} />
+            <Stop offset="1" stopColor={Gradient[1]} />
+          </LinearGradient>
+        </Defs>
+        <Circle cx={mid} cy={mid} r={r} stroke={theme.backgroundSelected} strokeWidth={stroke} fill="none" />
+        {ratio > 0 ? (
+          <Circle
+            cx={mid}
+            cy={mid}
+            r={r}
+            stroke={`url(#${id})`}
+            strokeWidth={stroke}
+            strokeDasharray={`${c} ${c}`}
+            strokeDashoffset={c * (1 - ratio)}
+            strokeLinecap="round"
+            fill="none"
+            transform={`rotate(-90 ${mid} ${mid})`}
+          />
+        ) : null}
+      </Svg>
+      {children}
+    </View>
+  );
+}
 
 const PAD = { top: 12, right: 12, bottom: 24, left: 40 };
 
@@ -42,6 +101,7 @@ export function LineChart({
   unit?: string;
 }) {
   const theme = useTheme();
+  const areaId = useSvgId('area');
   const { width, onLayout } = useWidth();
   const values = points.map((p) => p.value);
   const ticks = niceTicks(Math.min(...values), Math.max(...values));
@@ -54,6 +114,9 @@ export function LineChart({
   const y = (v: number) => PAD.top + innerH - ((v - yMin) / (yMax - yMin)) * innerH;
 
   const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(p.value)}`).join(' ');
+  const bottom = PAD.top + innerH;
+  const area = `${path} L${x(points.length - 1)},${bottom} L${x(0)},${bottom} Z`;
+  const last = points.length - 1;
   // Show at most ~5 x labels so they do not overlap.
   const labelEvery = Math.max(1, Math.ceil(points.length / 5));
 
@@ -61,6 +124,12 @@ export function LineChart({
     <View onLayout={onLayout} style={{ height }}>
       {width > 0 ? (
         <Svg width={width} height={height}>
+          <Defs>
+            <LinearGradient id={areaId} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={color} stopOpacity={0.32} />
+              <Stop offset="1" stopColor={color} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
           {ticks.map((t) => (
             <Line
               key={`g${t}`}
@@ -70,6 +139,7 @@ export function LineChart({
               y2={y(t)}
               stroke={theme.border}
               strokeWidth={1}
+              strokeDasharray="3,5"
             />
           ))}
           {ticks.map((t) => (
@@ -84,10 +154,26 @@ export function LineChart({
               {unit}
             </SvgText>
           ))}
-          <Path d={path} stroke={color} strokeWidth={2.5} fill="none" strokeLinejoin="round" />
-          {points.map((p, i) => (
-            <Circle key={i} cx={x(i)} cy={y(p.value)} r={3.5} fill={color} />
-          ))}
+          {points.length > 1 ? <Path d={area} fill={`url(#${areaId})`} /> : null}
+          <Path
+            d={path}
+            stroke={color}
+            strokeWidth={3}
+            fill="none"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          {points.length <= 30
+            ? points.map((p, i) => <Circle key={i} cx={x(i)} cy={y(p.value)} r={2.5} fill={color} />)
+            : null}
+          <Circle
+            cx={x(last)}
+            cy={y(points[last].value)}
+            r={5.5}
+            fill={color}
+            stroke={theme.backgroundElement}
+            strokeWidth={2.5}
+          />
           {points.map((p, i) =>
             i % labelEvery === 0 || i === points.length - 1 ? (
               <SvgText
@@ -145,6 +231,7 @@ export function BarChart({
               y2={y(t)}
               stroke={theme.border}
               strokeWidth={1}
+              strokeDasharray="3,5"
             />
           ))}
           {ticks.map((t) => (
@@ -168,8 +255,9 @@ export function BarChart({
                 y={PAD.top + innerH - h}
                 width={barW}
                 height={h}
-                rx={Math.min(4, barW / 2)}
+                rx={Math.min(barW / 2, h / 2)}
                 fill={color}
+                opacity={i === bars.length - 1 ? 1 : 0.8}
               />
             );
           })}
@@ -179,9 +267,9 @@ export function BarChart({
               x2={width - PAD.right}
               y1={y(target)}
               y2={y(target)}
-              stroke={theme.text}
+              stroke={theme.textSecondary}
               strokeWidth={1.5}
-              strokeDasharray="5,4"
+              strokeDasharray="6,4"
             />
           ) : null}
           {bars.map((b, i) =>

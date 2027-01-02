@@ -5,7 +5,18 @@ import { View } from 'react-native';
 
 import { useMuscleColor } from '@/components/body-map';
 import { BarChart } from '@/components/charts';
-import { Card, Divider, Label, Row, Screen, SectionTitle } from '@/components/ui';
+import {
+  Card,
+  Chevron,
+  Divider,
+  IconBadge,
+  Label,
+  Row,
+  Screen,
+  SectionTitle,
+  Stat,
+} from '@/components/ui';
+import { Icons } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
 import { getMuscleSetsByWeek, listExercisesForMuscle, type Exercise } from '@/db/training';
 import { useFocusData } from '@/hooks/use-focus-data';
@@ -43,10 +54,10 @@ export default function MuscleScreen() {
       <Stack.Screen options={{ title: muscle.label }} />
 
       <Card>
-        <View style={{ flexDirection: 'row', gap: Spacing.four }}>
-          <Stat label="Diese Woche" value={thisWeek} color={muscleColor(thisWeek)} />
-          <Stat label="Letzte Woche" value={lastWeek} />
-          <Stat label={`Ø ${WEEKS - 1} Wochen`} value={average} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Stat label="Diese Woche" value={formatNumber(thisWeek, 1)} color={muscleColor(thisWeek)} />
+          <Stat label="Letzte Woche" value={formatNumber(lastWeek, 1)} />
+          <Stat label={`Ø ${WEEKS - 1} Wochen`} value={formatNumber(average, 1)} />
         </View>
         <Label secondary size={13}>
           Status: {STATUS_LABELS[muscleStatus(thisWeek)]}
@@ -70,34 +81,24 @@ export default function MuscleScreen() {
   );
 }
 
-function Stat({ label, value, color }: { label: string; value: number; color?: string }) {
-  return (
-    <View>
-      <Label secondary size={12}>
-        {label}
-      </Label>
-      <Label weight="800" size={22} style={color ? { color } : undefined}>
-        {formatNumber(value, 1)}
-      </Label>
-    </View>
-  );
-}
-
 function ExerciseList({ title, items }: { title: string; items: Exercise[] }) {
   if (items.length === 0) return null;
   return (
     <>
       <SectionTitle>{title}</SectionTitle>
-      <Card style={{ paddingVertical: Spacing.one }}>
+      <Card style={{ paddingVertical: 6 }}>
         {items.map((e, i) => (
           <View key={e.id}>
-            {i > 0 ? <Divider /> : null}
+            {i > 0 ? <Divider inset={48} /> : null}
             <Row
               onPress={() =>
                 router.push({ pathname: '/exercise/[id]', params: { id: String(e.id) } })
               }>
-              <Label style={{ flex: 1 }}>{e.name}</Label>
-              <Label secondary>›</Label>
+              <IconBadge icon={Icons.dumbbell} />
+              <Label weight="600" style={{ flex: 1 }}>
+                {e.name}
+              </Label>
+              <Chevron />
             </Row>
           </View>
         ))}

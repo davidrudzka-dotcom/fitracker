@@ -1,8 +1,19 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Modal, ScrollView, View } from 'react-native';
 
-import { Button, Card, Divider, Field, Label, Row, SectionTitle } from '@/components/ui';
+import {
+  Button,
+  Card,
+  Chip,
+  Divider,
+  Field,
+  IconButton,
+  Label,
+  Row,
+  SectionTitle,
+} from '@/components/ui';
+import { Icons } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
 import { createExercise, listExercises, type Exercise } from '@/db/training';
 import { useTheme } from '@/hooks/use-theme';
@@ -66,10 +77,10 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
             alignItems: 'center',
             padding: Spacing.three,
           }}>
-          <Label weight="700" size={20}>
+          <Label weight="800" size={24} style={{ letterSpacing: -0.3 }}>
             Übung wählen
           </Label>
-          <Button title="Schließen" variant="plain" onPress={close} />
+          <IconButton icon={Icons.close} accessibilityLabel="Schließen" onPress={close} size={34} />
         </View>
         <View style={{ paddingHorizontal: Spacing.three }}>
           <Field
@@ -88,43 +99,37 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
               <Label secondary size={13}>
                 Welcher Muskel wird hauptsächlich trainiert?
               </Label>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
                 {MUSCLES.map(({ id: m, label }) => (
-                  <Pressable
-                    key={m}
-                    onPress={() => setNewMuscle(m)}
-                    style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      borderRadius: 16,
-                      backgroundColor: m === newMuscle ? theme.tint : theme.backgroundSelected,
-                    }}>
-                    <Label size={14} style={{ color: m === newMuscle ? theme.tintText : theme.text }}>
-                      {label}
-                    </Label>
-                  </Pressable>
+                  <Chip key={m} label={label} selected={m === newMuscle} onPress={() => setNewMuscle(m)} />
                 ))}
               </View>
-              <Button title="Anlegen und hinzufügen" onPress={onCreate} />
+              <Button title="Anlegen und hinzufügen" icon={Icons.add} onPress={onCreate} />
             </Card>
           ) : null}
           {grouped.map(([group, items]) => (
             <View key={group} style={{ gap: Spacing.one }}>
               <SectionTitle>{group}</SectionTitle>
-              <Card style={{ paddingVertical: Spacing.one }}>
+              <Card style={{ paddingVertical: 6 }}>
                 {items.map((e, i) => (
                   <View key={e.id}>
                     {i > 0 ? <Divider /> : null}
                     <Row onPress={() => select(e)}>
                       <View style={{ flex: 1 }}>
-                        <Label>{e.name}</Label>
+                        <Label weight="600">{e.name}</Label>
                         {e.primary_muscles ? (
                           <Label secondary size={12}>
                             {parseMuscles(e.primary_muscles).map(muscleLabel).join(', ')}
                           </Label>
                         ) : null}
                       </View>
-                      <Label secondary>＋</Label>
+                      <IconButton
+                        icon={Icons.add}
+                        variant="secondary"
+                        size={28}
+                        accessibilityLabel={`${e.name} hinzufügen`}
+                        onPress={() => select(e)}
+                      />
                     </Row>
                   </View>
                 ))}

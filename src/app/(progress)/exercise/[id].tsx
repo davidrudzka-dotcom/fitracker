@@ -1,11 +1,22 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { LineChart } from '@/components/charts';
-import { Card, Divider, EmptyState, Label, Row, Screen, SectionTitle } from '@/components/ui';
-import { MacroColors, Spacing } from '@/constants/theme';
+import {
+  Card,
+  Chip,
+  Divider,
+  EmptyState,
+  Label,
+  Row,
+  Screen,
+  SectionTitle,
+  Stat,
+} from '@/components/ui';
+import { Icons } from '@/constants/icons';
+import { Spacing } from '@/constants/theme';
 import { getExercise, getExerciseProgress, type ExerciseProgressPoint } from '@/db/training';
 import { useFocusData } from '@/hooks/use-focus-data';
 import { useTheme } from '@/hooks/use-theme';
@@ -46,64 +57,35 @@ export default function ExerciseProgress() {
       <Stack.Screen options={{ title: exercise?.name ?? 'Übung' }} />
 
       {points.length === 0 ? (
-        <EmptyState title="Keine Sätze" text="Für diese Übung wurden noch keine Sätze geloggt." />
+        <EmptyState
+          icon={Icons.dumbbell}
+          title="Keine Sätze"
+          text="Für diese Übung wurden noch keine Sätze geloggt."
+        />
       ) : (
         <>
-          <View style={{ flexDirection: 'row', gap: Spacing.one }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
             {METRICS.map((m) => (
-              <Pressable
+              <Chip
                 key={m.key}
+                label={m.label}
+                selected={m.key === metric.key}
                 onPress={() => setMetric(m)}
-                style={{
-                  flex: 1,
-                  paddingVertical: 8,
-                  borderRadius: 10,
-                  alignItems: 'center',
-                  backgroundColor: m.key === metric.key ? theme.tint : theme.backgroundElement,
-                }}>
-                <Label
-                  size={13}
-                  weight="600"
-                  style={{ color: m.key === metric.key ? theme.tintText : theme.text }}>
-                  {m.label}
-                </Label>
-              </Pressable>
+              />
             ))}
           </View>
 
           <Card>
-            <View style={{ flexDirection: 'row', gap: Spacing.four }}>
-              <View>
-                <Label secondary size={12}>
-                  Aktuell
-                </Label>
-                <Label weight="800" size={22}>
-                  {formatNumber(last, 1)}
-                  {metric.unit}
-                </Label>
-              </View>
-              <View>
-                <Label secondary size={12}>
-                  Bestwert
-                </Label>
-                <Label weight="800" size={22}>
-                  {formatNumber(best, 1)}
-                  {metric.unit}
-                </Label>
-              </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Stat label="Aktuell" value={formatNumber(last, 1)} unit={metric.unit.trim()} />
+              <Stat label="Bestwert" value={formatNumber(best, 1)} unit={metric.unit.trim()} />
               {points.length > 1 ? (
-                <View>
-                  <Label secondary size={12}>
-                    Seit Start
-                  </Label>
-                  <Label
-                    weight="800"
-                    size={22}
-                    style={{ color: change >= 0 ? MacroColors.protein : theme.danger }}>
-                    {change >= 0 ? '+' : ''}
-                    {formatNumber(change, 1)} %
-                  </Label>
-                </View>
+                <Stat
+                  label="Seit Start"
+                  value={`${change >= 0 ? '+' : ''}${formatNumber(change, 1)}`}
+                  unit="%"
+                  color={change >= 0 ? theme.success : theme.danger}
+                />
               ) : null}
             </View>
             <LineChart
@@ -116,13 +98,15 @@ export default function ExerciseProgress() {
           </Card>
 
           <SectionTitle>Einheiten</SectionTitle>
-          <Card style={{ paddingVertical: Spacing.one }}>
+          <Card style={{ paddingVertical: 6 }}>
             {[...points].reverse().map((p, i) => (
               <View key={p.workout_id}>
                 {i > 0 ? <Divider /> : null}
                 <Row>
-                  <Label style={{ flex: 1 }}>{formatDateTime(p.started_at)}</Label>
-                  <Label secondary size={13}>
+                  <Label weight="600" style={{ flex: 1 }}>
+                    {formatDateTime(p.started_at)}
+                  </Label>
+                  <Label secondary size={13} rounded>
                     {formatNumber(p.best_weight, 2)} kg · 1RM ≈ {formatNumber(p.best_e1rm, 1)}
                   </Label>
                 </Row>
