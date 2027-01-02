@@ -1,8 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { DEFAULT_EXERCISES, GROUP_TO_MUSCLE } from '@/lib/muscles';
+import { DEFAULT_EXERCISES, GROUP_TO_MUSCLE, LEGACY_SHOULDERS } from '@/lib/muscles';
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 /** Runs once before any screen renders (SQLiteProvider onInit). */
 export async function migrateDatabase(db: SQLiteDatabase) {
@@ -114,6 +114,51 @@ export async function migrateDatabase(db: SQLiteDatabase) {
           "UPDATE exercises SET primary_muscles = ? WHERE muscle_group = ? AND primary_muscles = ''",
           muscle,
           group
+        );
+      }
+    }
+
+    if (version < 3) {
+      // Finer muscle model. Built-in exercises get the new, more precise
+      // assignment (muscles could not be edited before, so nothing is lost);
+      // new built-in exercises are added.
+      for (const [name, group, primary, secondary] of DEFAULT_EXERCISES) {
+        await db.runAsync(
+          'INSERT OR IGNORE INTO exercises (name, muscle_group) VALUES (?, ?)',
+          name,
+          group
+        );
+        await db.runAsync(
+          'UPDATE exercises SET primary_muscles = ?, secondary_muscles = ? WHERE name = ?',
+          primary.join(','),
+          secondary.join(','),
+          name
+        );
+      }
+      // Custom exercises: the old 'shoulders' becomes front + side delts.
+      const legacy = await db.getAllAsync<{
+        id: number;
+        primary_muscles: string;
+        secondary_muscles: string;
+      }>(
+        "SELECT id, primary_muscles, secondary_muscles FROM exercises WHERE primary_muscles LIKE '%shoulders%' OR secondary_muscles LIKE '%shoulders%'"
+      );
+      const convert = (value: string) => [
+        ...new Set(
+          value
+            .split(',')
+            .filter(Boolean)
+            .flatMap((m) => (m === 'shoulders' ? LEGACY_SHOULDERS : [m]))
+        ),
+      ];
+      for (const row of legacy) {
+        const primary = convert(row.primary_muscles);
+        const secondary = convert(row.secondary_muscles).filter((m) => !primary.includes(m));
+        await db.runAsync(
+          'UPDATE exercises SET primary_muscles = ?, secondary_muscles = ? WHERE id = ?',
+          primary.join(','),
+          secondary.join(','),
+          row.id
         );
       }
     }

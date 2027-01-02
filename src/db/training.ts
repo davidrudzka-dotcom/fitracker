@@ -68,26 +68,43 @@ export function getExercise(db: SQLiteDatabase, id: number) {
   return db.getFirstAsync<Exercise>(`SELECT ${EXERCISE_COLUMNS} FROM exercises WHERE id = ?`, id);
 }
 
-/** Creates a custom exercise for one primary muscle; returns the new row. */
+/** Creates a custom exercise; its list group follows the first primary muscle. */
 export async function createExercise(
   db: SQLiteDatabase,
   name: string,
-  primaryMuscle: MuscleId
+  primary: MuscleId[],
+  secondary: MuscleId[]
 ): Promise<Exercise> {
-  const group = muscleGroupOf(primaryMuscle);
+  const group = primary.length ? muscleGroupOf(primary[0]) : 'Sonstige';
   const result = await db.runAsync(
-    'INSERT INTO exercises (name, muscle_group, primary_muscles) VALUES (?, ?, ?)',
+    'INSERT INTO exercises (name, muscle_group, primary_muscles, secondary_muscles) VALUES (?, ?, ?, ?)',
     name.trim(),
     group,
-    primaryMuscle
+    primary.join(','),
+    secondary.join(',')
   );
   return {
     id: result.lastInsertRowId,
     name: name.trim(),
     muscle_group: group,
-    primary_muscles: primaryMuscle,
-    secondary_muscles: '',
+    primary_muscles: primary.join(','),
+    secondary_muscles: secondary.join(','),
   };
+}
+
+/** Changes which muscles an exercise counts for (also for past sets). */
+export async function updateExerciseMuscles(
+  db: SQLiteDatabase,
+  id: number,
+  primary: MuscleId[],
+  secondary: MuscleId[]
+) {
+  await db.runAsync(
+    'UPDATE exercises SET primary_muscles = ?, secondary_muscles = ? WHERE id = ?',
+    primary.join(','),
+    secondary.join(','),
+    id
+  );
 }
 
 /** Exercises that train the given muscle, primary ones first. */

@@ -175,7 +175,7 @@ export function LineChart({
             strokeWidth={2.5}
           />
           {points.map((p, i) =>
-            i % labelEvery === 0 || i === points.length - 1 ? (
+            (i % labelEvery === 0 && points.length - 1 - i >= labelEvery) || i === points.length - 1 ? (
               <SvgText
                 key={`x${i}`}
                 x={x(i)}
@@ -273,7 +273,7 @@ export function BarChart({
             />
           ) : null}
           {bars.map((b, i) =>
-            i % labelEvery === 0 || i === bars.length - 1 ? (
+            (i % labelEvery === 0 && bars.length - 1 - i >= labelEvery) || i === bars.length - 1 ? (
               <SvgText
                 key={`x${i}`}
                 x={PAD.left + slot * i + slot / 2}

@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback } from 'react';
 import { View } from 'react-native';
 
-import { useMuscleColor } from '@/components/body-map';
+import { BodyMap, useMuscleColor } from '@/components/body-map';
 import { BarChart } from '@/components/charts';
 import {
   Card,
@@ -20,6 +20,7 @@ import { Icons } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
 import { getMuscleSetsByWeek, listExercisesForMuscle, type Exercise } from '@/db/training';
 import { useFocusData } from '@/hooks/use-focus-data';
+import { useTheme } from '@/hooks/use-theme';
 import { formatNumber, fromDayKey, isoWeekNumber } from '@/lib/format';
 import { MUSCLES, muscleStatus, STATUS_LABELS, THRESHOLDS, type MuscleId } from '@/lib/muscles';
 
@@ -31,6 +32,7 @@ export default function MuscleScreen() {
   const muscleId = (muscle?.id ?? 'chest') as MuscleId;
   const db = useSQLiteContext();
   const muscleColor = useMuscleColor();
+  const theme = useTheme();
 
   const { data } = useFocusData(
     useCallback(async () => {
@@ -54,8 +56,22 @@ export default function MuscleScreen() {
       <Stack.Screen options={{ title: muscle.label }} />
 
       <Card>
+        <BodyMap
+          compact
+          fill={(m) => (m === muscleId ? (thisWeek > 0 ? muscleColor(thisWeek) : theme.tint) : undefined)}
+        />
+        <Label secondary size={13} style={{ textAlign: 'center' }}>
+          {muscle.hint}
+        </Label>
+      </Card>
+
+      <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Stat label="Diese Woche" value={formatNumber(thisWeek, 1)} color={muscleColor(thisWeek)} />
+          <Stat
+            label="Diese Woche"
+            value={formatNumber(thisWeek, 1)}
+            color={thisWeek > 0 ? muscleColor(thisWeek) : undefined}
+          />
           <Stat label="Letzte Woche" value={formatNumber(lastWeek, 1)} />
           <Stat label={`Ø ${WEEKS - 1} Wochen`} value={formatNumber(average, 1)} />
         </View>

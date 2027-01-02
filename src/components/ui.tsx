@@ -337,11 +337,21 @@ export function Field({
   );
 }
 
-export function ProgressBar({ value, max, color }: { value: number; max: number; color: string }) {
+export function ProgressBar({
+  value,
+  max,
+  color,
+  trackColor,
+}: {
+  value: number;
+  max: number;
+  color: string;
+  trackColor?: string;
+}) {
   const theme = useTheme();
   const ratio = max > 0 ? Math.min(value / max, 1) : 0;
   return (
-    <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
+    <View style={[styles.track, { backgroundColor: trackColor ?? theme.backgroundSelected }]}>
       <View style={[styles.fill, { width: `${ratio * 100}%`, backgroundColor: color }]} />
     </View>
   );

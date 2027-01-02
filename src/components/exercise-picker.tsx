@@ -2,10 +2,17 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Modal, ScrollView, View } from 'react-native';
 
+import { BodyMap } from '@/components/body-map';
+import {
+  cycleMuscle,
+  MuscleSelector,
+  SelectionLegend,
+  useSelectionFill,
+  type MuscleSelection,
+} from '@/components/muscle-selector';
 import {
   Button,
   Card,
-  Chip,
   Divider,
   Field,
   IconButton,
@@ -17,7 +24,7 @@ import { Icons } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
 import { createExercise, listExercises, type Exercise } from '@/db/training';
 import { useTheme } from '@/hooks/use-theme';
-import { MUSCLES, muscleLabel, parseMuscles, type MuscleId } from '@/lib/muscles';
+import { muscleLabel, parseMuscles } from '@/lib/muscles';
 
 type Props = {
   visible: boolean;
@@ -30,7 +37,8 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
   const theme = useTheme();
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [query, setQuery] = useState('');
-  const [newMuscle, setNewMuscle] = useState<MuscleId>('chest');
+  const [newMuscles, setNewMuscles] = useState<MuscleSelection>({ primary: [], secondary: [] });
+  const newFill = useSelectionFill(newMuscles);
 
   useEffect(() => {
     if (visible) listExercises(db).then(setExercises);
@@ -43,6 +51,7 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
 
   function select(exercise: Exercise) {
     setQuery('');
+    setNewMuscles({ primary: [], secondary: [] });
     onSelect(exercise);
   }
 
@@ -61,7 +70,7 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
   async function onCreate() {
     const name = query.trim();
     try {
-      select(await createExercise(db, name, newMuscle));
+      select(await createExercise(db, name, newMuscles.primary, newMuscles.secondary));
     } catch {
       Alert.alert('Übung existiert bereits');
     }
@@ -97,14 +106,21 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
             <Card>
               <Label weight="600">„{query.trim()}“ neu anlegen</Label>
               <Label secondary size={13}>
-                Welcher Muskel wird hauptsächlich trainiert?
+                Welche Muskeln trainiert die Übung?
               </Label>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two }}>
-                {MUSCLES.map(({ id: m, label }) => (
-                  <Chip key={m} label={label} selected={m === newMuscle} onPress={() => setNewMuscle(m)} />
-                ))}
-              </View>
-              <Button title="Anlegen und hinzufügen" icon={Icons.add} onPress={onCreate} />
+              <BodyMap
+                compact
+                fill={newFill}
+                onPressMuscle={(m) => setNewMuscles(cycleMuscle(newMuscles, m))}
+              />
+              <SelectionLegend />
+              <MuscleSelector value={newMuscles} onChange={setNewMuscles} />
+              <Button
+                title="Anlegen und hinzufügen"
+                icon={Icons.add}
+                disabled={newMuscles.primary.length === 0}
+                onPress={onCreate}
+              />
             </Card>
           ) : null}
           {grouped.map(([group, items]) => (

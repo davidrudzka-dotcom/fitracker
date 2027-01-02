@@ -1,11 +1,11 @@
 import { View } from 'react-native';
-import Svg, { Ellipse, G, Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import { Label } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import type { MuscleCounts } from '@/db/training';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
+import { BACK, FIGURE, FRONT, SILHOUETTE, type MuscleShape } from '@/lib/body-shapes';
 import {
   muscleStatus,
   STATUS_COLORS,
@@ -13,106 +13,144 @@ import {
   type MuscleId,
   type MuscleStatus,
 } from '@/lib/muscles';
-import { BACK, FRONT, NEUTRAL, type Shape } from '@/lib/body-shapes';
 
-function ShapeView({ shape, fill, stroke, onPress }: {
-  shape: Shape;
-  fill: string;
-  stroke: string;
-  onPress?: () => void;
-}) {
-  const common = { fill, stroke, strokeWidth: 1.5, onPress };
-  switch (shape.kind) {
-    case 'path':
-      return <Path d={shape.d} {...common} />;
-    case 'ellipse':
-      return <Ellipse cx={shape.cx} cy={shape.cy} rx={shape.rx} ry={shape.ry} {...common} />;
-    case 'rect':
-      return (
-        <Rect x={shape.x} y={shape.y} width={shape.w} height={shape.h} rx={shape.r} {...common} />
-      );
-  }
+/** Neutral colours: the body itself and a muscle without highlight. */
+export function useBodyColors() {
+  const dark = useColorScheme() === 'dark';
+  return {
+    body: dark ? '#25252B' : '#E8E8EE',
+    idle: dark ? '#3E3E47' : '#C6C6CF',
+  };
 }
 
-function useStatusFill() {
-  const scheme = useColorScheme();
-  const untrained = scheme === 'dark' ? '#4A4A4F' : '#B8B8BE';
-  return (status: MuscleStatus) => (status === 'none' ? untrained : STATUS_COLORS[status]);
+/** Traffic-light colour for a weekly set count (neutral when untrained). */
+export function useMuscleColor() {
+  const { idle } = useBodyColors();
+  return (sets: number) => {
+    const status = muscleStatus(sets);
+    return status === 'none' ? idle : STATUS_COLORS[status];
+  };
 }
+
+type FillFn = (muscle: MuscleId) => string | undefined;
 
 function Figure({
-  regions,
-  counts,
+  shapes,
   label,
+  fill,
   onPressMuscle,
 }: {
-  regions: [MuscleId, Shape[]][];
-  counts: MuscleCounts;
-  label: string;
+  shapes: MuscleShape[];
+  label?: string;
+  fill: FillFn;
   onPressMuscle?: (muscle: MuscleId) => void;
 }) {
   const theme = useTheme();
-  const fillFor = useStatusFill();
+  const { body, idle } = useBodyColors();
   return (
-    <View style={{ flex: 1, alignItems: 'center' }}>
-      <Svg viewBox="0 0 160 340" width="100%" style={{ aspectRatio: 160 / 340 }}>
-        <G>
-          {NEUTRAL.map((s, i) => (
-            <ShapeView key={`n${i}`} shape={s} fill={theme.backgroundSelected} stroke={theme.backgroundElement} />
-          ))}
-          {regions.map(([muscle, shapes]) =>
-            shapes.map((s, i) => (
-              <ShapeView
-                key={`${muscle}${i}`}
-                shape={s}
-                fill={fillFor(muscleStatus(counts[muscle] ?? 0))}
-                stroke={theme.backgroundElement}
-                onPress={onPressMuscle ? () => onPressMuscle(muscle) : undefined}
-              />
-            ))
-          )}
-        </G>
+    <View style={{ flex: 1, alignItems: 'center', gap: Spacing.one }}>
+      <Svg
+        viewBox={`0 0 ${FIGURE.width} ${FIGURE.height}`}
+        width="100%"
+        style={{ aspectRatio: FIGURE.width / FIGURE.height }}>
+        {SILHOUETTE.map((d, i) => (
+          <Path key={`s${i}`} d={d} fill={body} />
+        ))}
+        {shapes.map((s, i) => (
+          <Path
+            key={`m${i}`}
+            d={s.d}
+            fill={fill(s.muscle) ?? idle}
+            stroke={theme.backgroundElement}
+            strokeWidth={1.3}
+            strokeLinejoin="round"
+            onPress={onPressMuscle ? () => onPressMuscle(s.muscle) : undefined}
+          />
+        ))}
       </Svg>
-      <Label secondary size={13}>
+      {label ? (
+        <Label secondary size={12} weight="600">
+          {label}
+        </Label>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Anatomical front and back view. `fill` decides each muscle's colour;
+ * muscles it leaves undefined are drawn neutral.
+ */
+export function BodyMap({
+  fill,
+  onPressMuscle,
+  compact,
+}: {
+  fill: FillFn;
+  onPressMuscle?: (muscle: MuscleId) => void;
+  /** Smaller, without the Vorne/Hinten labels. */
+  compact?: boolean;
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        gap: compact ? Spacing.two : Spacing.three,
+        paddingHorizontal: compact ? Spacing.five : Spacing.two,
+      }}>
+      <Figure
+        shapes={FRONT}
+        label={compact ? undefined : 'Vorne'}
+        fill={fill}
+        onPressMuscle={onPressMuscle}
+      />
+      <Figure
+        shapes={BACK}
+        label={compact ? undefined : 'Hinten'}
+        fill={fill}
+        onPressMuscle={onPressMuscle}
+      />
+    </View>
+  );
+}
+
+function LegendItem({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />
+      <Label secondary size={12} weight="600">
         {label}
       </Label>
     </View>
   );
 }
 
-export function BodyMap({
-  counts,
-  onPressMuscle,
-}: {
-  counts: MuscleCounts;
-  onPressMuscle?: (muscle: MuscleId) => void;
-}) {
+export function Legend({ items }: { items: { color: string; label: string }[] }) {
   return (
-    <View style={{ flexDirection: 'row', gap: Spacing.three, paddingHorizontal: Spacing.four }}>
-      <Figure regions={FRONT} counts={counts} label="Vorne" onPressMuscle={onPressMuscle} />
-      <Figure regions={BACK} counts={counts} label="Hinten" onPressMuscle={onPressMuscle} />
-    </View>
-  );
-}
-
-export function StatusLegend() {
-  const fillFor = useStatusFill();
-  const statuses: MuscleStatus[] = ['none', 'low', 'ok', 'good'];
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, justifyContent: 'center' }}>
-      {statuses.map((s) => (
-        <View key={s} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
-          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: fillFor(s) }} />
-          <Label secondary size={12}>
-            {STATUS_LABELS[s]}
-          </Label>
-        </View>
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        columnGap: Spacing.three,
+        rowGap: Spacing.one,
+        justifyContent: 'center',
+      }}>
+      {items.map((i) => (
+        <LegendItem key={i.label} color={i.color} label={i.label} />
       ))}
     </View>
   );
 }
 
-export function useMuscleColor() {
-  const fillFor = useStatusFill();
-  return (sets: number) => fillFor(muscleStatus(sets));
+export function StatusLegend() {
+  const { idle } = useBodyColors();
+  const statuses: MuscleStatus[] = ['none', 'low', 'ok', 'good'];
+  return (
+    <Legend
+      items={statuses.map((s) => ({
+        color: s === 'none' ? idle : STATUS_COLORS[s],
+        label: STATUS_LABELS[s],
+      }))}
+    />
+  );
 }

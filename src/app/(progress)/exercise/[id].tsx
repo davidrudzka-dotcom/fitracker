@@ -3,8 +3,17 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
+import { BodyMap } from '@/components/body-map';
 import { LineChart } from '@/components/charts';
 import {
+  describeSelection,
+  MuscleEditor,
+  SelectionLegend,
+  useSelectionFill,
+  type MuscleSelection,
+} from '@/components/muscle-selector';
+import {
+  Button,
   Card,
   Chip,
   Divider,
@@ -17,10 +26,17 @@ import {
 } from '@/components/ui';
 import { Icons } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
-import { getExercise, getExerciseProgress, type ExerciseProgressPoint } from '@/db/training';
+import {
+  getExercise,
+  getExerciseProgress,
+  updateExerciseMuscles,
+  type Exercise,
+  type ExerciseProgressPoint,
+} from '@/db/training';
 import { useFocusData } from '@/hooks/use-focus-data';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDateTime, formatNumber, formatShortDate } from '@/lib/format';
+import { parseMuscles } from '@/lib/muscles';
 
 const METRICS: { key: keyof ExerciseProgressPoint; label: string; unit: string }[] = [
   { key: 'best_e1rm', label: 'Geschätztes 1RM', unit: ' kg' },
@@ -34,7 +50,7 @@ export default function ExerciseProgress() {
   const theme = useTheme();
   const [metric, setMetric] = useState(METRICS[0]);
 
-  const { data } = useFocusData(useCallback(async () => {
+  const { data, reload } = useFocusData(useCallback(async () => {
     const exerciseId = Number(id);
     const [exercise, points] = await Promise.all([
       getExercise(db, exerciseId),
@@ -55,6 +71,7 @@ export default function ExerciseProgress() {
   return (
     <Screen>
       <Stack.Screen options={{ title: exercise?.name ?? 'Übung' }} />
+      {exercise ? <ExerciseMuscles exercise={exercise} onChanged={reload} /> : null}
 
       {points.length === 0 ? (
         <EmptyState
@@ -119,5 +136,52 @@ export default function ExerciseProgress() {
         </>
       )}
     </Screen>
+  );
+}
+
+/** Which muscles the exercise trains, on the body map, with an editor. */
+function ExerciseMuscles({ exercise, onChanged }: { exercise: Exercise; onChanged: () => void }) {
+  const db = useSQLiteContext();
+  const [editing, setEditing] = useState(false);
+  const selection: MuscleSelection = {
+    primary: parseMuscles(exercise.primary_muscles),
+    secondary: parseMuscles(exercise.secondary_muscles),
+  };
+  const fill = useSelectionFill(selection);
+
+  async function save(value: MuscleSelection) {
+    await updateExerciseMuscles(db, exercise.id, value.primary, value.secondary);
+    setEditing(false);
+    onChanged();
+  }
+
+  return (
+    <Card>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Label weight="700" size={17} style={{ flex: 1 }}>
+          Trainierte Muskeln
+        </Label>
+        <Button
+          title="Anpassen"
+          icon={Icons.edit}
+          variant="neutral"
+          size="small"
+          onPress={() => setEditing(true)}
+        />
+      </View>
+      <BodyMap compact fill={fill} />
+      <SelectionLegend />
+      <Label secondary size={13} style={{ textAlign: 'center' }}>
+        {describeSelection(selection)}
+      </Label>
+      <MuscleEditor
+        key={editing ? 'open' : 'closed'}
+        visible={editing}
+        title={exercise.name}
+        initial={selection}
+        onClose={() => setEditing(false)}
+        onSave={save}
+      />
+    </Card>
   );
 }

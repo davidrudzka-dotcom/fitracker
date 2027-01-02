@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
 import { BodyMap, StatusLegend, useMuscleColor } from '@/components/body-map';
+import { MuscleGrid } from '@/components/muscle-grid';
 import { BodyWeightCard } from '@/components/body-weight-card';
 import { BarChart } from '@/components/charts';
 import {
@@ -14,7 +15,6 @@ import {
   IconBadge,
   IconButton,
   Label,
-  ProgressBar,
   Row,
   Screen,
   SectionTitle,
@@ -35,7 +35,7 @@ import {
   fromDayKey,
   toDayKey,
 } from '@/lib/format';
-import { MUSCLES, SECONDARY_WEIGHT, THRESHOLDS, type MuscleId } from '@/lib/muscles';
+import { SECONDARY_WEIGHT, THRESHOLDS, type MuscleId } from '@/lib/muscles';
 
 const DAYS = 14;
 const WEEKS = 12;
@@ -117,34 +117,15 @@ export default function ProgressScreen() {
             onPress={() => setWeekOffset(weekOffset + 1)}
           />
         </View>
-        <BodyMap counts={counts} onPressMuscle={openMuscle} />
+        <BodyMap
+          fill={(m) => ((counts[m] ?? 0) > 0 ? muscleColor(counts[m] ?? 0) : undefined)}
+          onPressMuscle={openMuscle}
+        />
         <StatusLegend />
       </Card>
 
-      <Card style={{ paddingVertical: 6 }}>
-        {MUSCLES.map((m, i) => {
-          const sets = counts[m.id] ?? 0;
-          return (
-            <View key={m.id}>
-              {i > 0 ? <Divider inset={22} /> : null}
-              <Row onPress={() => openMuscle(m.id)}>
-                <View
-                  style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: muscleColor(sets) }}
-                />
-                <View style={{ flex: 1, gap: 4 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Label weight="600">{m.label}</Label>
-                    <Label weight="700" rounded secondary={sets === 0}>
-                      {formatNumber(sets, 1)} {sets === 1 ? 'Satz' : 'Sätze'}
-                    </Label>
-                  </View>
-                  <ProgressBar value={sets} max={THRESHOLDS.good * 2} color={muscleColor(sets)} />
-                </View>
-                <Chevron />
-              </Row>
-            </View>
-          );
-        })}
+      <Card>
+        <MuscleGrid counts={counts} onPress={openMuscle} />
       </Card>
       <Label secondary size={12} style={{ paddingHorizontal: Spacing.one }}>
         Ein Satz zählt voll für die Hauptmuskeln der Übung und zu{' '}
