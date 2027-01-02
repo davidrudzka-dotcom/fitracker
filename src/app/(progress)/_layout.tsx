@@ -5,6 +5,7 @@ export default function ProgressLayout() {
     <Stack>
       <Stack.Screen name="progress" options={{ title: 'Fortschritt', headerLargeTitle: true }} />
       <Stack.Screen name="exercise/[id]" options={{ title: 'Übung' }} />
+      <Stack.Screen name="muscle/[id]" options={{ title: 'Muskel' }} />
     </Stack>
   );
 }

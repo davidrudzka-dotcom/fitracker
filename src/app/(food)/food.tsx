@@ -6,7 +6,15 @@ import { Alert, View } from 'react-native';
 import { MacroSummary } from '@/components/macro-summary';
 import { Button, Card, Divider, Label, Row, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { deleteEntry, getGoals, listEntries, MEALS, sumTotals } from '@/db/nutrition';
+import {
+  createTemplateFromMeal,
+  deleteEntry,
+  getGoals,
+  listEntries,
+  MEALS,
+  sumTotals,
+  type Meal,
+} from '@/db/nutrition';
 import { useFocusData } from '@/hooks/use-focus-data';
 import { addDays, formatDayLabel, formatNumber, toDayKey } from '@/lib/format';
 
@@ -33,6 +41,25 @@ export default function FoodDiary() {
         },
       },
     ]);
+  }
+
+  function saveAsTemplate(meal: Meal) {
+    Alert.prompt(
+      'Als Vorlage speichern',
+      'Unter welchem Namen? Du findest die Vorlage danach beim Hinzufügen.',
+      [
+        { text: 'Abbrechen', style: 'cancel' },
+        {
+          text: 'Speichern',
+          onPress: async (name?: string) => {
+            const count = await createTemplateFromMeal(db, name?.trim() || meal, day, meal);
+            Alert.alert('Vorlage gespeichert', `${count} Lebensmittel in „${name?.trim() || meal}“.`);
+          },
+        },
+      ],
+      'plain-text',
+      `Mein ${meal}`
+    );
   }
 
   return (
@@ -88,12 +115,22 @@ export default function FoodDiary() {
                 </Row>
               </View>
             ))}
-            <Button
-              title="＋ Hinzufügen"
-              variant="plain"
-              style={{ alignSelf: 'flex-start', paddingHorizontal: 0, minHeight: 36 }}
-              onPress={() => router.push({ pathname: '/food-search', params: { day, meal } })}
-            />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Button
+                title="＋ Hinzufügen"
+                variant="plain"
+                style={{ paddingHorizontal: 0, minHeight: 36 }}
+                onPress={() => router.push({ pathname: '/food-search', params: { day, meal } })}
+              />
+              {entries.length > 0 ? (
+                <Button
+                  title="Als Vorlage speichern"
+                  variant="plain"
+                  style={{ paddingHorizontal: 0, minHeight: 36 }}
+                  onPress={() => saveAsTemplate(meal)}
+                />
+              ) : null}
+            </View>
           </Card>
         );
       })}

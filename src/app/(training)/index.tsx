@@ -1,106 +1,88 @@
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback } from 'react';
-import { Alert, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { View } from 'react-native';
 
-import { Button, Card, Divider, EmptyState, Label, Row, Screen, SectionTitle } from '@/components/ui';
+import { StopwatchCard, useStopwatch } from '@/components/stopwatch';
+import { Card, Divider, Label, Row, Screen, SectionTitle } from '@/components/ui';
+import { WorkoutEditor } from '@/components/workout-editor';
 import { Spacing } from '@/constants/theme';
-import { deleteWorkout, listWorkouts, startWorkout } from '@/db/training';
+import { getSetting, setSetting } from '@/db/settings';
+import { getWorkoutForDay, listWorkouts } from '@/db/training';
 import { useFocusData } from '@/hooks/use-focus-data';
-import { formatDateTime, formatNumber } from '@/lib/format';
+import { formatDateTime, formatNumber, toDayKey } from '@/lib/format';
 
-function durationMinutes(start: string, end: string | null) {
-  if (!end) return null;
-  return Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60000);
-}
+const AUTO_RESTART_KEY = 'stopwatch.autoRestart';
 
-export default function TrainingHome() {
+export default function TrainingToday() {
   const db = useSQLiteContext();
-  const { data: workouts, reload } = useFocusData(useCallback(() => listWorkouts(db), [db]));
+  const stopwatch = useStopwatch();
+  const [autoRestartOverride, setAutoRestartOverride] = useState<boolean | null>(null);
 
-  const active = workouts?.find((w) => w.ended_at === null);
-  const history = workouts?.filter((w) => w.ended_at !== null) ?? [];
+  const { data } = useFocusData(
+    useCallback(async () => {
+      const day = toDayKey(new Date());
+      const [today, workouts, autoRestart] = await Promise.all([
+        getWorkoutForDay(db, day),
+        listWorkouts(db, 30),
+        getSetting(db, AUTO_RESTART_KEY, true),
+      ]);
+      const history = workouts.filter((w) => toDayKey(new Date(w.started_at)) !== day);
+      return { day, todayId: today?.id ?? null, history, autoRestart };
+    }, [db])
+  );
 
-  async function onStart() {
-    const id = await startWorkout(db);
-    router.push({ pathname: '/workout/[id]', params: { id: String(id) } });
+  const autoRestart = autoRestartOverride ?? data?.autoRestart ?? true;
+
+  function onAutoRestartChange(value: boolean) {
+    setAutoRestartOverride(value);
+    setSetting(db, AUTO_RESTART_KEY, value);
   }
 
-  function onDelete(id: number) {
-    Alert.alert('Training löschen?', 'Alle Sätze dieses Trainings werden gelöscht.', [
-      { text: 'Abbrechen', style: 'cancel' },
-      {
-        text: 'Löschen',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteWorkout(db, id);
-          await reload();
-        },
-      },
-    ]);
-  }
+  if (!data) return <Screen />;
 
   return (
     <Screen>
-      {active ? (
-        <Card>
-          <Label weight="700" size={18}>
-            Training läuft
-          </Label>
-          <Label secondary size={14}>
-            Gestartet {formatDateTime(active.started_at)} · {active.set_count} Sätze
-          </Label>
-          <Button
-            title="Weiter trainieren"
-            onPress={() =>
-              router.push({ pathname: '/workout/[id]', params: { id: String(active.id) } })
-            }
-          />
-        </Card>
-      ) : (
-        <Button title="Training starten" onPress={onStart} />
-      )}
+      <StopwatchCard
+        stopwatch={stopwatch}
+        autoRestart={autoRestart}
+        onAutoRestartChange={onAutoRestartChange}
+      />
 
-      <SectionTitle>Verlauf</SectionTitle>
-      {workouts && history.length === 0 ? (
-        <EmptyState
-          title="Noch keine Trainings"
-          text="Starte dein erstes Training. Abgeschlossene Einheiten erscheinen hier."
-        />
-      ) : null}
-      {history.length > 0 ? (
-        <Card style={{ paddingVertical: Spacing.one }}>
-          {history.map((w, i) => {
-            const minutes = durationMinutes(w.started_at, w.ended_at);
-            return (
+      <SectionTitle>Heute</SectionTitle>
+      {/* Remounts at midnight so a new day starts a new workout. */}
+      <WorkoutEditor
+        key={data.day}
+        initialWorkoutId={data.todayId}
+        onSetLogged={autoRestart ? stopwatch.restart : undefined}
+      />
+
+      {data.history.length > 0 ? (
+        <>
+          <SectionTitle>Letzte Trainings</SectionTitle>
+          <Card style={{ paddingVertical: Spacing.one }}>
+            {data.history.map((w, i) => (
               <View key={w.id}>
                 {i > 0 ? <Divider /> : null}
                 <Row
                   onPress={() =>
                     router.push({ pathname: '/workout/[id]', params: { id: String(w.id) } })
-                  }
-                  onLongPress={() => onDelete(w.id)}>
+                  }>
                   <View style={{ flex: 1, gap: 2 }}>
                     <Label weight="600">{formatDateTime(w.started_at)}</Label>
-                    <Label secondary size={14} style={{}}>
+                    <Label secondary size={14} numberOfLines={2}>
                       {w.exercise_names ?? 'Keine Übungen'}
                     </Label>
                     <Label secondary size={13}>
                       {w.set_count} Sätze · {formatNumber(w.volume)} kg Volumen
-                      {minutes !== null ? ` · ${minutes} min` : ''}
                     </Label>
                   </View>
                   <Label secondary>›</Label>
                 </Row>
               </View>
-            );
-          })}
-        </Card>
-      ) : null}
-      {history.length > 0 ? (
-        <Label secondary size={12} style={{ textAlign: 'center' }}>
-          Lange drücken, um ein Training zu löschen.
-        </Label>
+            ))}
+          </Card>
+        </>
       ) : null}
     </Screen>
   );

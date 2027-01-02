@@ -6,8 +6,7 @@ import { Button, Card, Divider, Field, Label, Row, SectionTitle } from '@/compon
 import { Spacing } from '@/constants/theme';
 import { createExercise, listExercises, type Exercise } from '@/db/training';
 import { useTheme } from '@/hooks/use-theme';
-
-const GROUPS = ['Brust', 'Rücken', 'Beine', 'Schultern', 'Arme', 'Bauch', 'Sonstige'];
+import { MUSCLES, muscleLabel, parseMuscles, type MuscleId } from '@/lib/muscles';
 
 type Props = {
   visible: boolean;
@@ -20,7 +19,7 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
   const theme = useTheme();
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [query, setQuery] = useState('');
-  const [newGroup, setNewGroup] = useState('Sonstige');
+  const [newMuscle, setNewMuscle] = useState<MuscleId>('chest');
 
   useEffect(() => {
     if (visible) listExercises(db).then(setExercises);
@@ -51,8 +50,7 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
   async function onCreate() {
     const name = query.trim();
     try {
-      const id = await createExercise(db, name, newGroup);
-      select({ id, name, muscle_group: newGroup });
+      select(await createExercise(db, name, newMuscle));
     } catch {
       Alert.alert('Übung existiert bereits');
     }
@@ -87,19 +85,22 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
           {query.trim() && !exactMatch ? (
             <Card>
               <Label weight="600">„{query.trim()}“ neu anlegen</Label>
+              <Label secondary size={13}>
+                Welcher Muskel wird hauptsächlich trainiert?
+              </Label>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one }}>
-                {GROUPS.map((g) => (
+                {MUSCLES.map(({ id: m, label }) => (
                   <Pressable
-                    key={g}
-                    onPress={() => setNewGroup(g)}
+                    key={m}
+                    onPress={() => setNewMuscle(m)}
                     style={{
                       paddingHorizontal: 12,
                       paddingVertical: 6,
                       borderRadius: 16,
-                      backgroundColor: g === newGroup ? theme.tint : theme.backgroundSelected,
+                      backgroundColor: m === newMuscle ? theme.tint : theme.backgroundSelected,
                     }}>
-                    <Label size={14} style={{ color: g === newGroup ? theme.tintText : theme.text }}>
-                      {g}
+                    <Label size={14} style={{ color: m === newMuscle ? theme.tintText : theme.text }}>
+                      {label}
                     </Label>
                   </Pressable>
                 ))}
@@ -115,7 +116,14 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
                   <View key={e.id}>
                     {i > 0 ? <Divider /> : null}
                     <Row onPress={() => select(e)}>
-                      <Label style={{ flex: 1 }}>{e.name}</Label>
+                      <View style={{ flex: 1 }}>
+                        <Label>{e.name}</Label>
+                        {e.primary_muscles ? (
+                          <Label secondary size={12}>
+                            {parseMuscles(e.primary_muscles).map(muscleLabel).join(', ')}
+                          </Label>
+                        ) : null}
+                      </View>
                       <Label secondary>＋</Label>
                     </Row>
                   </View>

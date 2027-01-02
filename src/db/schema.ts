@@ -1,33 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-const SCHEMA_VERSION = 1;
+import { DEFAULT_EXERCISES, GROUP_TO_MUSCLE } from '@/lib/muscles';
 
-const DEFAULT_EXERCISES: [string, string][] = [
-  ['Bankdrücken', 'Brust'],
-  ['Schrägbankdrücken (Kurzhantel)', 'Brust'],
-  ['Butterfly', 'Brust'],
-  ['Dips', 'Brust'],
-  ['Kniebeuge', 'Beine'],
-  ['Beinpresse', 'Beine'],
-  ['Rumänisches Kreuzheben', 'Beine'],
-  ['Beinstrecker', 'Beine'],
-  ['Beinbeuger', 'Beine'],
-  ['Wadenheben', 'Beine'],
-  ['Kreuzheben', 'Rücken'],
-  ['Klimmzüge', 'Rücken'],
-  ['Latzug', 'Rücken'],
-  ['Langhantelrudern', 'Rücken'],
-  ['Kabelrudern', 'Rücken'],
-  ['Schulterdrücken', 'Schultern'],
-  ['Seitheben', 'Schultern'],
-  ['Face Pulls', 'Schultern'],
-  ['Bizepscurls', 'Arme'],
-  ['Hammercurls', 'Arme'],
-  ['Trizepsdrücken am Kabel', 'Arme'],
-  ['French Press', 'Arme'],
-  ['Plank', 'Bauch'],
-  ['Crunches am Kabel', 'Bauch'],
-];
+const SCHEMA_VERSION = 2;
 
 /** Runs once before any screen renders (SQLiteProvider onInit). */
 export async function migrateDatabase(db: SQLiteDatabase) {
@@ -39,6 +14,8 @@ export async function migrateDatabase(db: SQLiteDatabase) {
   if (version > SCHEMA_VERSION) throw new Error('Datenbank ist neuer als diese App-Version');
   if (version === SCHEMA_VERSION) return;
 
+  // Schema changes and the version bump share one transaction, so a failure
+  // rolls back everything and leaves the existing data untouched.
   await db.withTransactionAsync(async () => {
     if (version < 1) {
       await db.execAsync(`
@@ -90,10 +67,57 @@ export async function migrateDatabase(db: SQLiteDatabase) {
           value TEXT NOT NULL
         );
       `);
-      for (const [name, group] of DEFAULT_EXERCISES) {
-        await db.runAsync('INSERT INTO exercises (name, muscle_group) VALUES (?, ?)', name, group);
+    }
+
+    if (version < 2) {
+      await db.execAsync(`
+        ALTER TABLE exercises ADD COLUMN primary_muscles TEXT NOT NULL DEFAULT '';
+        ALTER TABLE exercises ADD COLUMN secondary_muscles TEXT NOT NULL DEFAULT '';
+
+        CREATE TABLE body_weights (
+          id INTEGER PRIMARY KEY NOT NULL,
+          day TEXT NOT NULL UNIQUE,
+          weight REAL NOT NULL
+        );
+
+        CREATE TABLE meal_templates (
+          id INTEGER PRIMARY KEY NOT NULL,
+          name TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+        CREATE TABLE meal_template_items (
+          id INTEGER PRIMARY KEY NOT NULL,
+          template_id INTEGER NOT NULL REFERENCES meal_templates(id) ON DELETE CASCADE,
+          food_id INTEGER NOT NULL REFERENCES foods(id) ON DELETE CASCADE,
+          grams REAL NOT NULL
+        );
+        CREATE INDEX meal_template_items_template ON meal_template_items(template_id);
+      `);
+
+      // Built-in exercises: add missing ones, then fill in their muscles.
+      for (const [name, group, primary, secondary] of DEFAULT_EXERCISES) {
+        await db.runAsync(
+          'INSERT OR IGNORE INTO exercises (name, muscle_group) VALUES (?, ?)',
+          name,
+          group
+        );
+        await db.runAsync(
+          "UPDATE exercises SET primary_muscles = ?, secondary_muscles = ? WHERE name = ? AND primary_muscles = ''",
+          primary.join(','),
+          secondary.join(','),
+          name
+        );
+      }
+      // Exercises the user created earlier: derive a muscle from their list group.
+      for (const [group, muscle] of Object.entries(GROUP_TO_MUSCLE)) {
+        await db.runAsync(
+          "UPDATE exercises SET primary_muscles = ? WHERE muscle_group = ? AND primary_muscles = ''",
+          muscle,
+          group
+        );
       }
     }
+
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });
 }

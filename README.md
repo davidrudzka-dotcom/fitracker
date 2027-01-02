@@ -20,18 +20,23 @@ iOS-App (Expo / React Native) zum Tracken von Krafttraining und Ernährung. Alle
 ## Funktionen
 
 **Training**
-- Training starten, Übungen aus einer Liste wählen oder eigene anlegen
-- Sätze mit Gewicht und Wiederholungen loggen, Werte vom letzten Mal werden vorgeschlagen
-- Verlauf aller Trainings mit Volumen und Dauer
+- Übungen direkt hinzufügen, ohne „Training starten“: der Tag wird automatisch zum Training
+- Sätze mit Gewicht und Wiederholungen, Werte vom letzten Mal werden vorgeschlagen
+- Stoppuhr, auf Wunsch nach jedem Satz automatisch neu gestartet (Pausenzeit)
+- Verlauf aller Trainings, vergangene Trainings nachträglich bearbeitbar
 
 **Ernährung**
 - Tagebuch pro Tag mit Frühstück, Mittagessen, Abendessen, Snacks
-- Suche in der Open-Food-Facts-Datenbank, Barcode-Scanner, manuelle Eingabe
-- Zuletzt verwendete Lebensmittel für schnelles Eintragen
+- Suche in Open Food Facts, Barcode-Scanner, manuelle Eingabe
+- Mahlzeiten als Vorlage speichern und mit einem Tipp wieder eintragen
 - Tagesziele für Kalorien, Eiweiß, Kohlenhydrate, Fett
 
 **Fortschritt**
-- Kalorien und Eiweiß der letzten 14 Tage als Diagramm
+- Körperkarte (vorne/hinten) mit Ampelfarben: Sätze pro Muskel und Woche
+  (Hauptmuskel 1 Satz, mittrainierter Muskel 0,5; grün ab 10 Sätzen)
+- Übersicht und Wochenverlauf für jede Muskelgruppe
+- Körpergewicht mit Verlauf
+- Kalorien und Eiweiß der letzten 14 Tage
 - Pro Übung: geschätztes 1RM, Höchstgewicht und Volumen über die Zeit
 
 ## Projektstruktur

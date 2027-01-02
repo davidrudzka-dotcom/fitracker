@@ -53,6 +53,43 @@ export function parseDecimal(input: string): number {
   return Number(cleaned);
 }
 
+/** Monday of the local calendar week containing `date`, as YYYY-MM-DD. */
+export function weekStartKey(date: Date): string {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const daysSinceMonday = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - daysSinceMonday);
+  return toDayKey(d);
+}
+
+/** ISO 8601 calendar week number. */
+export function isoWeekNumber(date: Date): number {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+}
+
+export function formatWeekLabel(weekKey: string): string {
+  const current = weekStartKey(new Date());
+  if (weekKey === current) return 'Diese Woche';
+  if (weekKey === addDays(current, -7)) return 'Letzte Woche';
+  const start = fromDayKey(weekKey);
+  const end = fromDayKey(addDays(weekKey, 6));
+  const fmt = (d: Date) => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' });
+  return `KW ${isoWeekNumber(start)} · ${fmt(start)}–${fmt(end)}`;
+}
+
+/** Elapsed milliseconds as m:ss, or h:mm:ss from one hour on. */
+export function formatDuration(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
 /** Estimated one-rep max (Epley). */
 export function estimateOneRepMax(weight: number, reps: number): number {
   if (reps <= 1) return weight;

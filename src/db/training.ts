@@ -1,8 +1,23 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { estimateOneRepMax } from '@/lib/format';
+import { addDays, estimateOneRepMax, fromDayKey, weekStartKey } from '@/lib/format';
+import {
+  muscleGroupOf,
+  parseMuscles,
+  SECONDARY_WEIGHT,
+  type MuscleId,
+} from '@/lib/muscles';
 
-export type Exercise = { id: number; name: string; muscle_group: string };
+export type Exercise = {
+  id: number;
+  name: string;
+  muscle_group: string;
+  /** Comma-separated muscle ids, see src/lib/muscles.ts. */
+  primary_muscles: string;
+  secondary_muscles: string;
+};
+
+const EXERCISE_COLUMNS = 'id, name, muscle_group, primary_muscles, secondary_muscles';
 
 export type Workout = {
   id: number;
@@ -45,26 +60,50 @@ export type ExerciseStats = Exercise & {
 
 export function listExercises(db: SQLiteDatabase) {
   return db.getAllAsync<Exercise>(
-    'SELECT id, name, muscle_group FROM exercises ORDER BY muscle_group, name'
+    `SELECT ${EXERCISE_COLUMNS} FROM exercises ORDER BY muscle_group, name`
   );
 }
 
 export function getExercise(db: SQLiteDatabase, id: number) {
-  return db.getFirstAsync<Exercise>('SELECT id, name, muscle_group FROM exercises WHERE id = ?', id);
+  return db.getFirstAsync<Exercise>(`SELECT ${EXERCISE_COLUMNS} FROM exercises WHERE id = ?`, id);
 }
 
-export async function createExercise(db: SQLiteDatabase, name: string, muscleGroup: string) {
+/** Creates a custom exercise for one primary muscle; returns the new row. */
+export async function createExercise(
+  db: SQLiteDatabase,
+  name: string,
+  primaryMuscle: MuscleId
+): Promise<Exercise> {
+  const group = muscleGroupOf(primaryMuscle);
   const result = await db.runAsync(
-    'INSERT INTO exercises (name, muscle_group) VALUES (?, ?)',
+    'INSERT INTO exercises (name, muscle_group, primary_muscles) VALUES (?, ?, ?)',
     name.trim(),
-    muscleGroup
+    group,
+    primaryMuscle
   );
-  return result.lastInsertRowId;
+  return {
+    id: result.lastInsertRowId,
+    name: name.trim(),
+    muscle_group: group,
+    primary_muscles: primaryMuscle,
+    secondary_muscles: '',
+  };
+}
+
+/** Exercises that train the given muscle, primary ones first. */
+export async function listExercisesForMuscle(db: SQLiteDatabase, muscle: MuscleId) {
+  const all = await listExercises(db);
+  const primary = all.filter((e) => parseMuscles(e.primary_muscles).includes(muscle));
+  const secondary = all.filter(
+    (e) =>
+      !primary.includes(e) && parseMuscles(e.secondary_muscles).includes(muscle)
+  );
+  return { primary, secondary };
 }
 
 export function listExerciseStats(db: SQLiteDatabase) {
   return db.getAllAsync<ExerciseStats>(`
-    SELECT e.id, e.name, e.muscle_group,
+    SELECT e.id, e.name, e.muscle_group, e.primary_muscles, e.secondary_muscles,
            COUNT(DISTINCT s.workout_id) AS workout_count,
            MAX(s.weight) AS best_weight,
            MAX(w.started_at) AS last_trained
@@ -86,18 +125,17 @@ export async function startWorkout(db: SQLiteDatabase) {
   return result.lastInsertRowId;
 }
 
-export function getActiveWorkout(db: SQLiteDatabase) {
+/** The workout of a local calendar day (YYYY-MM-DD), if one exists. */
+export function getWorkoutForDay(db: SQLiteDatabase, day: string) {
   return db.getFirstAsync<Workout>(
-    'SELECT * FROM workouts WHERE ended_at IS NULL ORDER BY started_at DESC LIMIT 1'
+    'SELECT * FROM workouts WHERE started_at >= ? AND started_at < ? ORDER BY started_at DESC LIMIT 1',
+    fromDayKey(day).toISOString(),
+    fromDayKey(addDays(day, 1)).toISOString()
   );
 }
 
 export function getWorkout(db: SQLiteDatabase, id: number) {
   return db.getFirstAsync<Workout>('SELECT * FROM workouts WHERE id = ?', id);
-}
-
-export async function finishWorkout(db: SQLiteDatabase, id: number) {
-  await db.runAsync('UPDATE workouts SET ended_at = ? WHERE id = ?', new Date().toISOString(), id);
 }
 
 export async function deleteWorkout(db: SQLiteDatabase, id: number) {
@@ -206,4 +244,49 @@ export async function getExerciseProgress(db: SQLiteDatabase, exerciseId: number
     byWorkout.set(row.workout_id, point);
   }
   return [...byWorkout.values()];
+}
+
+// --- Muscles per week --------------------------------------------------------
+
+export type MuscleCounts = Partial<Record<MuscleId, number>>;
+
+export type MuscleWeeks = {
+  /** Week start keys (Mondays, YYYY-MM-DD), oldest first. */
+  weeks: string[];
+  counts: Record<string, MuscleCounts>;
+};
+
+/**
+ * Sets per muscle for each of the last `weeks` calendar weeks (this week
+ * included). Primary muscles count 1 per set, secondary ones SECONDARY_WEIGHT.
+ */
+export async function getMuscleSetsByWeek(db: SQLiteDatabase, weeks: number): Promise<MuscleWeeks> {
+  const current = weekStartKey(new Date());
+  const keys = Array.from({ length: weeks }, (_, i) => addDays(current, -7 * (weeks - 1 - i)));
+  const counts: Record<string, MuscleCounts> = Object.fromEntries(keys.map((k) => [k, {}]));
+
+  const rows = await db.getAllAsync<{
+    started_at: string;
+    primary_muscles: string;
+    secondary_muscles: string;
+  }>(
+    `
+    SELECT w.started_at, e.primary_muscles, e.secondary_muscles
+    FROM sets s
+    JOIN workouts w ON w.id = s.workout_id
+    JOIN exercises e ON e.id = s.exercise_id
+    WHERE w.started_at >= ?
+  `,
+    fromDayKey(keys[0]).toISOString()
+  );
+
+  for (const row of rows) {
+    const week = counts[weekStartKey(new Date(row.started_at))];
+    if (!week) continue;
+    for (const m of parseMuscles(row.primary_muscles)) week[m] = (week[m] ?? 0) + 1;
+    for (const m of parseMuscles(row.secondary_muscles)) {
+      week[m] = (week[m] ?? 0) + SECONDARY_WEIGHT;
+    }
+  }
+  return { weeks: keys, counts };
 }

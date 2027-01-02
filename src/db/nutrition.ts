@@ -188,3 +188,90 @@ export async function saveGoals(db: SQLiteDatabase, goals: Goals) {
     JSON.stringify(goals)
   );
 }
+
+// --- Meal templates ----------------------------------------------------------
+
+export type MealTemplate = {
+  id: number;
+  name: string;
+  item_count: number;
+  kcal: number;
+  protein: number;
+};
+
+export function listTemplates(db: SQLiteDatabase) {
+  return db.getAllAsync<MealTemplate>(`
+    SELECT t.id, t.name,
+           COUNT(i.id) AS item_count,
+           COALESCE(SUM(f.kcal * i.grams / 100), 0) AS kcal,
+           COALESCE(SUM(f.protein * i.grams / 100), 0) AS protein
+    FROM meal_templates t
+    LEFT JOIN meal_template_items i ON i.template_id = t.id
+    LEFT JOIN foods f ON f.id = i.food_id
+    GROUP BY t.id
+    ORDER BY t.name COLLATE NOCASE
+  `);
+}
+
+/** Saves all entries of one meal on one day as a reusable template. */
+export async function createTemplateFromMeal(
+  db: SQLiteDatabase,
+  name: string,
+  day: string,
+  meal: Meal
+): Promise<number> {
+  const entries = await db.getAllAsync<{ food_id: number; grams: number }>(
+    'SELECT food_id, grams FROM food_entries WHERE day = ? AND meal = ? ORDER BY created_at, id',
+    day,
+    meal
+  );
+  if (entries.length === 0) return 0;
+  await db.withTransactionAsync(async () => {
+    const result = await db.runAsync(
+      'INSERT INTO meal_templates (name, created_at) VALUES (?, ?)',
+      name.trim(),
+      new Date().toISOString()
+    );
+    for (const e of entries) {
+      await db.runAsync(
+        'INSERT INTO meal_template_items (template_id, food_id, grams) VALUES (?, ?, ?)',
+        result.lastInsertRowId,
+        e.food_id,
+        e.grams
+      );
+    }
+  });
+  return entries.length;
+}
+
+/** Adds every item of the template to the diary; returns how many were added. */
+export async function applyTemplate(
+  db: SQLiteDatabase,
+  templateId: number,
+  day: string,
+  meal: Meal
+): Promise<number> {
+  const items = await db.getAllAsync<{ food_id: number; grams: number }>(
+    'SELECT food_id, grams FROM meal_template_items WHERE template_id = ? ORDER BY id',
+    templateId
+  );
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    for (const item of items) {
+      await db.runAsync(
+        'INSERT INTO food_entries (day, meal, food_id, grams, created_at) VALUES (?, ?, ?, ?, ?)',
+        day,
+        meal,
+        item.food_id,
+        item.grams,
+        now
+      );
+      await db.runAsync('UPDATE foods SET last_used_at = ? WHERE id = ?', now, item.food_id);
+    }
+  });
+  return items.length;
+}
+
+export async function deleteTemplate(db: SQLiteDatabase, id: number) {
+  await db.runAsync('DELETE FROM meal_templates WHERE id = ?', id);
+}

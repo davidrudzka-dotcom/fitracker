@@ -82,7 +82,8 @@ export default function ScanScreen() {
         barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }}
         onBarcodeScanned={busy ? undefined : onScanned}
       />
-      <SafeAreaView style={[styles.fill, { justifyContent: 'space-between' }]}>
+      {/* Transparent overlay: a background colour here would hide the camera image. */}
+      <SafeAreaView style={styles.overlay}>
         <View style={{ alignItems: 'flex-end', padding: Spacing.three }}>
           <Button title="Schließen" variant="secondary" onPress={() => router.back()} />
         </View>
@@ -103,6 +104,15 @@ export default function ScanScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: 'black' },
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    justifyContent: 'space-between',
+    pointerEvents: 'box-none',
+  },
   center: { alignItems: 'center', justifyContent: 'center' },
   frame: {
     width: 280,

@@ -1,11 +1,21 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 
 import { Button, Card, Divider, Field, Label, Row, Screen, SectionTitle } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { searchLocalFoods, type Food, type NewFood } from '@/db/nutrition';
+import {
+  applyTemplate,
+  deleteTemplate,
+  listTemplates,
+  MEALS,
+  searchLocalFoods,
+  type Food,
+  type Meal,
+  type MealTemplate,
+  type NewFood,
+} from '@/db/nutrition';
 import { formatNumber } from '@/lib/format';
 import { searchFoods } from '@/lib/open-food-facts';
 
@@ -34,10 +44,15 @@ export default function FoodSearch() {
   const [online, setOnline] = useState<NewFood[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<MealTemplate[]>([]);
 
   useEffect(() => {
     searchLocalFoods(db, query).then(setRecent);
   }, [db, query]);
+
+  useEffect(() => {
+    listTemplates(db).then(setTemplates);
+  }, [db]);
 
   // Debounced online search; cancels the previous request when typing on.
   useEffect(() => {
@@ -63,6 +78,29 @@ export default function FoodSearch() {
 
   // Online results only count while the query is long enough to search.
   const searching = query.trim().length >= 3;
+
+  const q = query.trim().toLowerCase();
+  const visibleTemplates = templates.filter((t) => !q || t.name.toLowerCase().includes(q));
+
+  async function addFromTemplate(t: MealTemplate) {
+    const target: Meal = (MEALS as readonly string[]).includes(meal) ? (meal as Meal) : 'Snacks';
+    await applyTemplate(db, t.id, day, target);
+    router.dismissTo('/food');
+  }
+
+  function confirmDeleteTemplate(t: MealTemplate) {
+    Alert.alert(`Vorlage „${t.name}“ löschen?`, 'Bereits eingetragene Mahlzeiten bleiben erhalten.', [
+      { text: 'Abbrechen', style: 'cancel' },
+      {
+        text: 'Löschen',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteTemplate(db, t.id);
+          setTemplates(await listTemplates(db));
+        },
+      },
+    ]);
+  }
 
   function openLocal(food: Food) {
     router.push({ pathname: '/add-food', params: { day, meal, foodId: String(food.id) } });
@@ -99,6 +137,32 @@ export default function FoodSearch() {
           onPress={() => router.push({ pathname: '/add-food', params: { day, meal, manual: '1' } })}
         />
       </View>
+
+      {visibleTemplates.length > 0 ? (
+        <>
+          <SectionTitle>Vorlagen</SectionTitle>
+          <Card style={{ paddingVertical: Spacing.one }}>
+            {visibleTemplates.map((t, i) => (
+              <View key={t.id}>
+                {i > 0 ? <Divider /> : null}
+                <Row onPress={() => addFromTemplate(t)} onLongPress={() => confirmDeleteTemplate(t)}>
+                  <View style={{ flex: 1 }}>
+                    <Label numberOfLines={1}>{t.name}</Label>
+                    <Label secondary size={13}>
+                      {t.item_count} Lebensmittel · {formatNumber(t.kcal)} kcal · E{' '}
+                      {formatNumber(t.protein)} g
+                    </Label>
+                  </View>
+                  <Label secondary>＋</Label>
+                </Row>
+              </View>
+            ))}
+          </Card>
+          <Label secondary size={12}>
+            Antippen fügt alles auf einmal hinzu, lange drücken löscht die Vorlage.
+          </Label>
+        </>
+      ) : null}
 
       {recent.length > 0 ? (
         <>
