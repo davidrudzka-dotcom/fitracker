@@ -54,7 +54,7 @@ export function MuscleGrid({
                   </Label>
                   <Label
                     rounded
-                    weight="800"
+                    weight="600"
                     size={22}
                     style={{ color: sets > 0 ? color : theme.textSecondary }}>
                     {formatNumber(sets, 1)}

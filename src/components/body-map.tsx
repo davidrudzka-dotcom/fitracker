@@ -18,8 +18,8 @@ import {
 export function useBodyColors() {
   const dark = useColorScheme() === 'dark';
   return {
-    body: dark ? '#25252B' : '#E8E8EE',
-    idle: dark ? '#3E3E47' : '#C6C6CF',
+    body: dark ? '#2C2C2E' : '#E5E5EA',
+    idle: dark ? '#48484A' : '#C7C7CC',
   };
 }
 

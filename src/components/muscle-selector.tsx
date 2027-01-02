@@ -151,7 +151,7 @@ export function MuscleEditor({
             padding: Spacing.three,
           }}>
           <View style={{ flex: 1 }}>
-            <Label weight="800" size={22} style={{ letterSpacing: -0.3 }}>
+            <Label weight="700" size={22} style={{ letterSpacing: -0.4 }}>
               Muskeln anpassen
             </Label>
             <Label secondary size={14} numberOfLines={1}>

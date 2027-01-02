@@ -68,8 +68,8 @@ export function muscleStatus(sets: number): MuscleStatus {
 
 export const STATUS_COLORS: Record<Exclude<MuscleStatus, 'none'>, string> = {
   low: '#FF453A',
-  ok: '#FFC400',
-  good: '#30C759',
+  ok: '#FFCC00',
+  good: '#34C759',
 };
 
 export const STATUS_LABELS: Record<MuscleStatus, string> = {

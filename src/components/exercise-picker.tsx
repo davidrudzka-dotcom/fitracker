@@ -86,7 +86,7 @@ export function ExercisePicker({ visible, onClose, onSelect }: Props) {
             alignItems: 'center',
             padding: Spacing.three,
           }}>
-          <Label weight="800" size={24} style={{ letterSpacing: -0.3 }}>
+          <Label weight="700" size={22} style={{ letterSpacing: -0.4 }}>
             Übung wählen
           </Label>
           <IconButton icon={Icons.close} accessibilityLabel="Schließen" onPress={close} size={34} />

@@ -9,9 +9,22 @@ import { migrateDatabase } from '@/db/schema';
 export default function RootLayout() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  // Headers share the page colour, links and back buttons use the accent.
+  const navTheme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: colors.tint,
+      background: colors.background,
+      card: colors.background,
+      text: colors.text,
+      border: colors.border,
+    },
+  };
 
   return (
-    <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={navTheme}>
       <SQLiteProvider databaseName="fittracker.db" onInit={migrateDatabase}>
         <NativeTabs tintColor={colors.tint}>
           <NativeTabs.Trigger name="(training)">

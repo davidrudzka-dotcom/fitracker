@@ -11,7 +11,6 @@ import Svg, {
   Text as SvgText,
 } from 'react-native-svg';
 
-import { Gradient } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatNumber } from '@/lib/format';
 
@@ -20,7 +19,7 @@ function useSvgId(prefix: string) {
   return prefix + useId().replace(/[^a-zA-Z0-9]/g, '');
 }
 
-/** Progress ring with the hero gradient; children are centred inside. */
+/** Progress ring in the accent colour; children are centred inside. */
 export function Ring({
   value,
   max,
@@ -29,7 +28,6 @@ export function Ring({
   children,
 }: PropsWithChildren<{ value: number; max: number; size?: number; stroke?: number }>) {
   const theme = useTheme();
-  const id = useSvgId('ring');
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const ratio = max > 0 ? Math.min(value / max, 1) : 0;
@@ -37,19 +35,13 @@ export function Ring({
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Defs>
-          <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={Gradient[0]} />
-            <Stop offset="1" stopColor={Gradient[1]} />
-          </LinearGradient>
-        </Defs>
         <Circle cx={mid} cy={mid} r={r} stroke={theme.backgroundSelected} strokeWidth={stroke} fill="none" />
         {ratio > 0 ? (
           <Circle
             cx={mid}
             cy={mid}
             r={r}
-            stroke={`url(#${id})`}
+            stroke={value > max ? theme.danger : theme.tint}
             strokeWidth={stroke}
             strokeDasharray={`${c} ${c}`}
             strokeDashoffset={c * (1 - ratio)}

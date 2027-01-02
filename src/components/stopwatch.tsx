@@ -2,9 +2,10 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { GradientCard, Icon } from '@/components/ui';
-import { Icons, type IconName } from '@/constants/icons';
-import { Fonts, Gradient, Radius, Spacing } from '@/constants/theme';
+import { Button, Card, Divider, Label } from '@/components/ui';
+import { Icons } from '@/constants/icons';
+import { Fonts, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { getSetting, setSetting } from '@/db/settings';
 import { formatDuration } from '@/lib/format';
 
@@ -111,6 +112,7 @@ export function StopwatchCard({
   autoLap: boolean;
   onAutoLapChange: (value: boolean) => void;
 }) {
+  const theme = useTheme();
   const { running, total, lapTime, lapNumber, laps } = stopwatch;
   const [showAll, setShowAll] = useState(false);
   const started = total > 0 || running;
@@ -124,168 +126,123 @@ export function StopwatchCard({
   const visibleLaps = showAll ? lapRows : lapRows.slice(0, VISIBLE_LAPS);
 
   return (
-    <GradientCard style={{ gap: Spacing.three }}>
-      <View style={styles.header}>
-        <Icon icon={Icons.stopwatch} size={15} color="white" />
-        <Text style={styles.headerText}>STOPPUHR</Text>
-      </View>
-
-      <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-        <TimeTile label="GESAMTZEIT" value={formatDuration(total)} />
-        <TimeTile label={`RUNDE ${lapNumber}`} value={formatDuration(lapTime)} />
+    <Card style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', gap: Spacing.three }}>
+        <View style={{ flex: 1 }}>
+          <Label secondary size={13}>
+            Gesamtzeit
+          </Label>
+          <Text
+            style={[styles.time, { color: theme.text }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit>
+            {formatDuration(total)}
+          </Text>
+        </View>
+        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+          <Label secondary size={13}>
+            Runde {lapNumber}
+          </Label>
+          <Text
+            style={[styles.time, { color: theme.tint }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit>
+            {formatDuration(lapTime)}
+          </Text>
+        </View>
       </View>
 
       <View style={{ flexDirection: 'row', gap: Spacing.two }}>
         {running || !started ? (
-          <WatchButton
+          <Button
             title="Runde"
             icon={Icons.lap}
+            variant="neutral"
             onPress={stopwatch.lap}
             disabled={!running}
+            style={{ flex: 1 }}
           />
         ) : (
-          <WatchButton title="Zurücksetzen" icon={Icons.reset} onPress={stopwatch.reset} />
+          <Button
+            title="Zurücksetzen"
+            icon={Icons.reset}
+            variant="neutral"
+            onPress={stopwatch.reset}
+            style={{ flex: 1 }}
+          />
         )}
-        <WatchButton
+        <Button
           title={running ? 'Stopp' : started ? 'Weiter' : 'Start'}
           icon={running ? Icons.pause : Icons.play}
           onPress={running ? stopwatch.pause : stopwatch.start}
-          solid
+          style={{ flex: 1 }}
         />
       </View>
 
       {visibleLaps.length > 0 ? (
-        <View style={styles.laps}>
-          <View style={styles.lapRow}>
-            <Text style={[styles.lapHead, { flex: 1 }]}>RUNDE</Text>
-            <Text style={styles.lapHead}>ZEIT</Text>
-            <Text style={[styles.lapHead, { minWidth: 56, textAlign: 'right' }]}>GESAMT</Text>
-          </View>
+        <View>
           {visibleLaps.map((l) => (
-            <View key={l.n} style={styles.lapRow}>
-              <Text style={[styles.lapText, { flex: 1 }]}>Runde {l.n}</Text>
-              <Text style={[styles.lapText, styles.lapTime]}>{formatDuration(l.time)}</Text>
-              <Text style={[styles.lapText, styles.lapTotal]}>{formatDuration(l.endedAt)}</Text>
+            <View key={l.n}>
+              <Divider />
+              <View style={styles.lapRow}>
+                <Label size={15} style={{ flex: 1 }}>
+                  Runde {l.n}
+                </Label>
+                <Label size={15} weight="600" style={styles.digits}>
+                  {formatDuration(l.time)}
+                </Label>
+                <Label secondary size={15} style={[styles.digits, styles.lapTotal]}>
+                  {formatDuration(l.endedAt)}
+                </Label>
+              </View>
             </View>
           ))}
           {lapRows.length > VISIBLE_LAPS ? (
-            <Pressable onPress={() => setShowAll(!showAll)} hitSlop={8}>
-              <Text style={[styles.lapText, { fontWeight: '700', paddingTop: 4 }]}>
-                {showAll ? 'Weniger anzeigen' : `Alle ${lapRows.length} Runden anzeigen`}
-              </Text>
-            </Pressable>
+            <>
+              <Divider />
+              <Pressable onPress={() => setShowAll(!showAll)} hitSlop={8} style={styles.lapRow}>
+                <Label size={15} style={{ color: theme.tint }}>
+                  {showAll ? 'Weniger anzeigen' : `Alle ${lapRows.length} Runden anzeigen`}
+                </Label>
+              </Pressable>
+            </>
           ) : null}
         </View>
       ) : null}
 
-      <View style={styles.toggleRow}>
-        <Text style={[styles.lapText, { flex: 1 }]}>Nach jedem Satz neue Runde (Pausenzeit)</Text>
-        <Switch
-          value={autoLap}
-          onValueChange={onAutoLapChange}
-          trackColor={{ true: 'rgba(255,255,255,0.45)', false: 'rgba(0,0,0,0.18)' }}
-          ios_backgroundColor="rgba(0,0,0,0.18)"
-          thumbColor="white"
-        />
+      <View>
+        <Divider />
+        <View style={[styles.lapRow, { paddingBottom: 0 }]}>
+          <Label size={15} style={{ flex: 1 }}>
+            Nach jedem Satz neue Runde
+          </Label>
+          <Switch
+            value={autoLap}
+            onValueChange={onAutoLapChange}
+            trackColor={{ true: theme.tint }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
       </View>
-    </GradientCard>
-  );
-}
-
-function TimeTile({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.tile}>
-      <Text style={styles.tileLabel}>{label}</Text>
-      <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-function WatchButton({
-  title,
-  icon,
-  onPress,
-  disabled,
-  solid,
-}: {
-  title: string;
-  icon: IconName;
-  onPress: () => void;
-  disabled?: boolean;
-  solid?: boolean;
-}) {
-  const fg = solid ? Gradient[1] : 'white';
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [
-        styles.watchButton,
-        {
-          backgroundColor: solid ? 'white' : 'rgba(255,255,255,0.2)',
-          opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
-          transform: [{ scale: pressed ? 0.97 : 1 }],
-        },
-      ]}>
-      <Icon icon={icon} size={15} color={fg} />
-      <Text style={{ color: fg, fontSize: 16, fontWeight: '700' }}>{title}</Text>
-    </Pressable>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  headerText: { color: 'white', fontSize: 13, fontWeight: '800', letterSpacing: 1.2 },
-  tile: {
-    flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderRadius: Radius.medium,
-    borderCurve: 'continuous',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    gap: 2,
-  },
-  tileLabel: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  tileValue: {
-    color: 'white',
-    fontSize: 40,
-    fontWeight: '700',
+  time: {
+    fontSize: 44,
+    fontWeight: '600',
     fontFamily: Fonts?.rounded,
     fontVariant: ['tabular-nums'],
+    letterSpacing: -0.5,
   },
-  watchButton: {
-    flex: 1,
-    minHeight: 50,
-    borderRadius: Radius.pill,
+  digits: { fontFamily: Fonts?.rounded, fontVariant: ['tabular-nums'] },
+  lapRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    gap: Spacing.three,
+    paddingVertical: 10,
+    minHeight: 44,
   },
-  laps: {
-    gap: 6,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.35)',
-    paddingTop: Spacing.three,
-  },
-  lapHead: { color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
-  lapRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  lapText: { color: 'rgba(255,255,255,0.92)', fontSize: 15, fontWeight: '600' },
-  lapTime: { fontFamily: Fonts?.rounded, fontVariant: ['tabular-nums'], fontWeight: '700' },
-  lapTotal: {
-    fontFamily: Fonts?.rounded,
-    fontVariant: ['tabular-nums'],
-    color: 'rgba(255,255,255,0.65)',
-    minWidth: 56,
-    textAlign: 'right',
-  },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  lapTotal: { minWidth: 64, textAlign: 'right' },
 });

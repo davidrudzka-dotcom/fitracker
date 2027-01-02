@@ -113,7 +113,12 @@ export function WorkoutEditor({ initialWorkoutId, onSetLogged }: Props) {
         );
       })}
 
-      <Button title="Übung hinzufügen" icon={Icons.add} onPress={() => setPickerOpen(true)} />
+      <Button
+        title="Übung hinzufügen"
+        icon={Icons.add}
+        variant="secondary"
+        onPress={() => setPickerOpen(true)}
+      />
 
       <ExercisePicker
         visible={pickerOpen}
@@ -228,7 +233,7 @@ function ExerciseBlock({
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
-                  <Label size={13} weight="800" rounded style={{ color: theme.tint }}>
+                  <Label size={13} weight="600" rounded style={{ color: theme.tint }}>
                     {i + 1}
                   </Label>
                 </View>

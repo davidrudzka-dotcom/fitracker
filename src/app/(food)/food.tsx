@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   Divider,
+  Icon,
   IconBadge,
   IconButton,
   Label,
@@ -26,17 +27,19 @@ import {
   type Meal,
 } from '@/db/nutrition';
 import { useFocusData } from '@/hooks/use-focus-data';
+import { useTheme } from '@/hooks/use-theme';
 import { addDays, formatDayLabel, formatNumber, fromDayKey, toDayKey } from '@/lib/format';
 
-const MEAL_STYLE: Record<Meal, { icon: IconName; color: string }> = {
-  Frühstück: { icon: Icons.breakfast, color: '#FF9F0A' },
-  Mittagessen: { icon: Icons.lunch, color: '#F5B700' },
-  Abendessen: { icon: Icons.dinner, color: '#7D7AFF' },
-  Snacks: { icon: Icons.snack, color: '#30C759' },
+const MEAL_ICON: Record<Meal, IconName> = {
+  Frühstück: Icons.breakfast,
+  Mittagessen: Icons.lunch,
+  Abendessen: Icons.dinner,
+  Snacks: Icons.snack,
 };
 
 export default function FoodDiary() {
   const db = useSQLiteContext();
+  const theme = useTheme();
   const [day, setDay] = useState(() => toDayKey(new Date()));
 
   const { data, reload } = useFocusData(useCallback(async () => {
@@ -123,30 +126,30 @@ export default function FoodDiary() {
         const entries = data?.entries.filter((e) => e.meal === meal) ?? [];
         const kcal = sumTotals(entries).kcal;
         return (
-          <Card key={meal}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <IconBadge icon={MEAL_STYLE[meal].icon} color={MEAL_STYLE[meal].color} />
-              <Label weight="700" size={17} style={{ flex: 1 }}>
+          <Card key={meal} style={{ paddingVertical: 6, gap: 0 }}>
+            <Row>
+              <IconBadge icon={MEAL_ICON[meal]} size={30} />
+              <Label weight="600" size={17} style={{ flex: 1 }}>
                 {meal}
               </Label>
-              <Label weight="700" size={15} rounded>
+              <Label weight="600" size={15} rounded secondary={kcal === 0}>
                 {formatNumber(kcal)}
-                <Label secondary size={12} weight="600">
+                <Label secondary size={12}>
                   {' '}
                   kcal
                 </Label>
               </Label>
-            </View>
+            </Row>
             {entries.length > 0 ? (
               <View>
-                {entries.map((e, i) => (
+                {entries.map((e) => (
                   <View key={e.id}>
-                    {i > 0 ? <Divider /> : null}
-                    <Row onLongPress={() => confirmDelete(e.id, e.name)} style={{ paddingVertical: 8 }}>
+                    <Divider inset={42} />
+                    <Row
+                      onLongPress={() => confirmDelete(e.id, e.name)}
+                      style={{ paddingVertical: 8, paddingLeft: 42 }}>
                       <View style={{ flex: 1, gap: 2 }}>
-                        <Label numberOfLines={1} weight="600">
-                          {e.name}
-                        </Label>
+                        <Label numberOfLines={1}>{e.name}</Label>
                         <Label secondary size={12} rounded>
                           {formatNumber(e.grams)} g ·{' '}
                           <Label size={12} rounded style={{ color: MacroColors.protein }}>
@@ -162,7 +165,7 @@ export default function FoodDiary() {
                           </Label>
                         </Label>
                       </View>
-                      <Label weight="700" rounded>
+                      <Label weight="500" rounded>
                         {formatNumber(e.kcal)}
                       </Label>
                     </Row>
@@ -170,22 +173,23 @@ export default function FoodDiary() {
                 ))}
               </View>
             ) : null}
-            <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-              <Button
-                title="Hinzufügen"
-                icon={Icons.add}
-                variant="secondary"
-                size="small"
+            <Divider inset={42} />
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Row
                 onPress={() => router.push({ pathname: '/food-search', params: { day, meal } })}
-              />
+                style={{ flex: 1, paddingLeft: 42, gap: 6 }}>
+                <Icon icon={Icons.add} size={15} color={theme.tint} />
+                <Label size={16} style={{ color: theme.tint }}>
+                  Hinzufügen
+                </Label>
+              </Row>
               {entries.length > 0 ? (
-                <Button
-                  title="Als Vorlage"
-                  icon={Icons.bookmark}
-                  variant="neutral"
-                  size="small"
-                  onPress={() => saveAsTemplate(meal)}
-                />
+                <Row onPress={() => saveAsTemplate(meal)} style={{ gap: 6 }}>
+                  <Icon icon={Icons.bookmark} size={13} color={theme.textSecondary} />
+                  <Label secondary size={15}>
+                    Als Vorlage
+                  </Label>
+                </Row>
               ) : null}
             </View>
           </Card>

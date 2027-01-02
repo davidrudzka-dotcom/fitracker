@@ -2,30 +2,32 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+/**
+ * iOS grouped look: grey page, white (dark: graphite) sections, system greys and
+ * separators, and one accent colour (orange) for everything interactive.
+ */
 export const Colors = {
   light: {
-    text: '#0B0B0F',
-    background: '#F2F2F6',
+    text: '#000000',
+    background: '#F2F2F7',
     backgroundElement: '#FFFFFF',
-    backgroundSelected: '#ECECF1',
-    textSecondary: '#6B6B76',
-    border: 'rgba(60,60,67,0.12)',
-    cardBorder: 'rgba(0,0,0,0.04)',
+    backgroundSelected: 'rgba(118,118,128,0.12)',
+    textSecondary: '#8A8A8E',
+    border: 'rgba(60,60,67,0.2)',
     tint: '#F45D22',
     tintSoft: 'rgba(244,93,34,0.12)',
     tintText: '#FFFFFF',
-    danger: '#E5372C',
-    dangerSoft: 'rgba(229,55,44,0.10)',
-    success: '#1FA64A',
+    danger: '#FF3B30',
+    dangerSoft: 'rgba(255,59,48,0.12)',
+    success: '#34C759',
   },
   dark: {
-    text: '#F5F5F7',
-    background: '#09090B',
-    backgroundElement: '#16161A',
-    backgroundSelected: '#24242A',
-    textSecondary: '#8E8E99',
-    border: 'rgba(255,255,255,0.08)',
-    cardBorder: 'rgba(255,255,255,0.06)',
+    text: '#FFFFFF',
+    background: '#000000',
+    backgroundElement: '#1C1C1E',
+    backgroundSelected: 'rgba(118,118,128,0.24)',
+    textSecondary: '#98989F',
+    border: 'rgba(84,84,88,0.6)',
     tint: '#FF6B35',
     tintSoft: 'rgba(255,107,53,0.16)',
     tintText: '#FFFFFF',
@@ -35,21 +37,18 @@ export const Colors = {
   },
 } as const;
 
-/** Hero gradient (stopwatch, calorie ring): warm orange to pink. */
-export const Gradient = ['#FF8A3D', '#FF3D6E'] as const;
-
 export const Radius = {
-  small: 12,
-  medium: 16,
-  card: 24,
+  small: 10,
+  medium: 14,
+  card: 20,
   pill: 999,
 } as const;
 
-/** Fixed colors for the three macronutrients; same in light and dark mode. */
+/** Fixed colors for the three macronutrients (iOS blue, yellow, pink). */
 export const MacroColors = {
-  protein: '#2F80ED',
-  carbs: '#F2A900',
-  fat: '#D6457A',
+  protein: '#0A84FF',
+  carbs: '#FFB800',
+  fat: '#FF375F',
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;

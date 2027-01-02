@@ -186,7 +186,7 @@ export default function AddFood() {
 function Stat({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <View style={{ alignItems: 'center', flex: 1 }}>
-      <Label weight="800" size={22} rounded style={{ color }}>
+      <Label weight="600" size={22} rounded style={{ color }}>
         {formatNumber(value)}
       </Label>
       <Label secondary size={12}>

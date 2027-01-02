@@ -21,7 +21,7 @@ export function MacroSummary({ totals, goals }: { totals: Totals; goals: Goals }
   return (
     <Card style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Label weight="700" size={17}>
+        <Label weight="600" size={17}>
           Kalorien
         </Label>
         <View
@@ -43,7 +43,7 @@ export function MacroSummary({ totals, goals }: { totals: Totals; goals: Goals }
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
         <Ring value={totals.kcal} max={goals.kcal} size={128} stroke={14}>
-          <Label rounded weight="800" size={26}>
+          <Label rounded weight="600" size={26}>
             {formatNumber(totals.kcal)}
           </Label>
           <Label secondary size={12} weight="600">

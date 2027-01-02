@@ -1,5 +1,6 @@
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { SymbolView } from 'expo-symbols';
-import { useId, type PropsWithChildren, type ReactNode } from 'react';
+import { type PropsWithChildren, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -14,12 +15,13 @@ import {
   type TextProps,
   type ViewStyle,
 } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Icons, type IconName } from '@/constants/icons';
-import { Fonts, Gradient, Radius, Spacing } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+
+/** iOS 26 Liquid Glass; older iOS, Android and web draw plain grey buttons. */
+const GLASS = isLiquidGlassAvailable();
 
 /** '#RRGGBB' plus opacity as rgba(), for soft tinted backgrounds. */
 export function withAlpha(hex: string, alpha: number): string {
@@ -42,47 +44,21 @@ export function Screen({ children, contentContainerStyle, ...rest }: ScrollViewP
   );
 }
 
+/** A grouped section: flat white (dark: graphite) surface, no border or shadow. */
 export function Card({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
   const theme = useTheme();
-  const scheme = useColorScheme();
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.backgroundElement,
-          borderColor: theme.cardBorder,
-          boxShadow: scheme === 'dark' ? undefined : '0 1px 2px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.05)',
-        },
-        style,
-      ]}>
+    <View style={[styles.card, { backgroundColor: theme.backgroundElement }, style]}>
       {children}
     </View>
   );
 }
 
-/** Card with the warm hero gradient and two soft light circles for depth. */
-export function GradientCard({
-  children,
-  style,
-  colors = Gradient,
-}: PropsWithChildren<{ style?: StyleProp<ViewStyle>; colors?: readonly [string, string] }>) {
-  const gradientId = `g${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+/** Small grey caption above or inside a section, like iOS list headers. */
+export function Caption({ children, style }: PropsWithChildren<{ style?: TextProps['style'] }>) {
+  const theme = useTheme();
   return (
-    <View style={[styles.card, styles.gradientCard, style]}>
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
-        <Defs>
-          <LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={colors[0]} />
-            <Stop offset="1" stopColor={colors[1]} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill={`url(#${gradientId})`} />
-        <Circle cx="92%" cy="8%" r="90" fill="rgba(255,255,255,0.10)" />
-        <Circle cx="100%" cy="30%" r="60" fill="rgba(255,255,255,0.07)" />
-      </Svg>
-      {children}
-    </View>
+    <Text style={[styles.caption, { color: theme.textSecondary }, style]}>{children}</Text>
   );
 }
 
@@ -260,6 +236,8 @@ export function IconButton({
     secondary: { bg: theme.tintSoft, fg: theme.tint },
     neutral: { bg: theme.backgroundSelected, fg: theme.text },
   }[variant];
+  const glass = GLASS && variant === 'neutral';
+  const circle = { width: size, height: size, borderRadius: size / 2 };
   return (
     <Pressable
       accessibilityRole="button"
@@ -268,15 +246,20 @@ export function IconButton({
       disabled={disabled}
       hitSlop={6}
       style={({ pressed }) => ({
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: bg,
+        ...circle,
+        backgroundColor: glass ? 'transparent' : bg,
         alignItems: 'center',
         justifyContent: 'center',
         opacity: disabled ? 0.3 : pressed ? 0.7 : 1,
         transform: [{ scale: pressed ? 0.94 : 1 }],
       })}>
+      {glass ? (
+        <GlassView
+          isInteractive
+          style={[circle, { position: 'absolute', top: 0, left: 0 }]}
+          pointerEvents="none"
+        />
+      ) : null}
       <Icon icon={icon} size={size * 0.42} color={fg} />
     </Pressable>
   );
@@ -305,8 +288,8 @@ export function Chip({
       ]}>
       <Text
         style={{
-          fontSize: 14,
-          fontWeight: '600',
+          fontSize: 15,
+          fontWeight: '500',
           color: selected ? theme.tintText : theme.text,
         }}>
         {label}
@@ -373,10 +356,10 @@ export function Stat({
 }) {
   return (
     <View style={{ gap: 2 }}>
-      <Label secondary size={12} weight="600">
+      <Label secondary size={13}>
         {label}
       </Label>
-      <Label rounded weight="700" size={size} style={color ? { color } : undefined}>
+      <Label rounded weight="600" size={size} style={color ? { color } : undefined}>
         {value}
         {unit ? (
           <Label secondary rounded weight="600" size={Math.round(size * 0.55)}>
@@ -392,7 +375,7 @@ export function EmptyState({ title, text, icon }: { title: string; text: string;
   return (
     <Card style={{ alignItems: 'center', paddingVertical: Spacing.five, gap: Spacing.two }}>
       {icon ? <IconBadge icon={icon} size={52} /> : null}
-      <Label weight="700" size={17} style={{ marginTop: icon ? Spacing.one : 0 }}>
+      <Label weight="600" size={17} style={{ marginTop: icon ? Spacing.one : 0 }}>
         {title}
       </Label>
       <Label secondary size={14} style={{ textAlign: 'center', lineHeight: 20 }}>
@@ -449,11 +432,15 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: Radius.card,
     borderCurve: 'continuous',
-    borderWidth: 1,
-    padding: 18,
+    padding: 16,
     gap: 12,
   },
-  gradientCard: { overflow: 'hidden', borderWidth: 0 },
+  caption: {
+    fontSize: 13,
+    fontWeight: '500',
+    textTransform: 'uppercase',
+    letterSpacing: 0.2,
+  },
   sectionTitle: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -462,7 +449,7 @@ const styles = StyleSheet.create({
     marginBottom: -2,
     paddingHorizontal: Spacing.one,
   },
-  sectionTitleText: { fontSize: 21, fontWeight: '700', letterSpacing: -0.3 },
+  sectionTitleText: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4 },
   button: {
     minHeight: 50,
     borderRadius: Radius.pill,
@@ -473,19 +460,19 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   buttonSmall: { minHeight: 34, paddingHorizontal: 14, gap: 6 },
-  buttonText: { fontSize: 16, fontWeight: '700' },
-  buttonTextSmall: { fontSize: 14, fontWeight: '600' },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.pill },
+  buttonText: { fontSize: 17, fontWeight: '600' },
+  buttonTextSmall: { fontSize: 15, fontWeight: '500' },
+  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: Radius.pill },
   input: {
     fontSize: 17,
-    fontWeight: '600',
+    fontWeight: '400',
     borderRadius: Radius.small,
     borderCurve: 'continuous',
     paddingHorizontal: 14,
     paddingVertical: 12,
     minHeight: 50,
   },
-  track: { height: 8, borderRadius: Radius.pill, overflow: 'hidden' },
+  track: { height: 6, borderRadius: Radius.pill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: Radius.pill },
   row: {
     flexDirection: 'row',
